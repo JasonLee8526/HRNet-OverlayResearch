@@ -1,0 +1,329 @@
+================================================================================
+  实验配置记录 (V4 — 热力图GT监督版)
+================================================================================
+  实验ID:       20260501091225
+  开始时间:     2026-05-01 09:12:26
+  设备:         cuda:0
+  GPU:          NVIDIA GeForce RTX 4060 Laptop GPU
+────────────────────────────────────────────────────────────────────────────────
+  [数据集参数]
+  训练样本数:   15000
+  验证样本数:   3000
+  图像尺寸:     128x128
+  外框尺寸:     80x80
+  内框尺寸:     40x40
+  超采样倍率:   10x
+  偏移范围:     +/-3.0 px
+────────────────────────────────────────────────────────────────────────────────
+  [课程学习 — 3阶段退化参数]
+  阶段1(1-100):   PSF≤0.8  blur_y≤1.2  defocus≤0.8  noise≤8   rot±1.0°
+  阶段2(101-200): PSF≤1.2  blur_y≤2.5  defocus≤1.8  noise≤12  rot±1.5°
+  阶段3(201-300): PSF≤1.5  blur_y≤3.5  defocus≤2.5  noise≤15  rot±2.0°
+  验证集固定:     第2阶段参数（跨阶段可比）
+────────────────────────────────────────────────────────────────────────────────
+  [退化复杂度分布（训练集）]
+    0项退化: 1200个 (8.0%)
+    1项退化: 1500个 (10.0%)
+    2项退化: 2250个 (15.0%)
+    3项退化: 3000个 (20.0%)
+    4项退化: 4050个 (27.0%)
+    5项退化: 3000个 (20.0%)
+────────────────────────────────────────────────────────────────────────────────
+  [训练参数]
+  总轮数:       300
+  批大小:       16
+  初始学习率:   0.001
+  优化器:       SGD (momentum=0.9, weight_decay=1e-4)
+  学习率策略:   课程学习版（每阶段独立warmup+余弦退火）
+    阶段1: warmup 3轮→0.01  → cosine → 0.0001
+    阶段2: warmup 2轮→0.005 → cosine → 0.0001
+    阶段3: warmup 2轮→0.002 → cosine → 0.00001
+  Loss权重:     overlay=1.0, heatmap=1.0, shape=0.1, symmetry=0.1
+  DataLoader:   num_workers=8, persistent_workers=True
+────────────────────────────────────────────────────────────────────────────────
+  [模型参数]
+  Backbone:     HRNet8
+  总参数量:     1,919,459
+  可训练参数量: 1,919,450
+  起始轮次:     1
+  恢复训练:     否
+================================================================================
+
+[Epoch   1/300] lr=0.006700 τ=10.9 | Train: total=0.937609 overlay=0.554127 heatmap=0.044703 shape=1.432403 sym=1.955380 | Valid: total=0.337182 overlay=0.258650 | Best: epoch=1 loss=0.337182 | Time: 239.7s
+[Epoch   2/300] lr=0.010000 τ=10.8 | Train: total=0.586308 overlay=0.347965 heatmap=0.021223 shape=1.052309 sym=1.118893 | Valid: total=0.345543 overlay=0.252521 | Best: epoch=1 loss=0.337182 | Time: 210.5s
+[Epoch   3/300] lr=0.010000 τ=10.6 | Train: total=0.623606 overlay=0.370119 heatmap=0.023082 shape=1.100481 sym=1.203576 | Valid: total=0.362980 overlay=0.260327 | Best: epoch=1 loss=0.337182 | Time: 212.5s
+[Epoch   4/300] lr=0.009997 τ=10.2 | Train: total=0.540139 overlay=0.339399 heatmap=0.017197 shape=0.983584 sym=0.851853 | Valid: total=0.825437 overlay=0.498497 | Best: epoch=1 loss=0.337182 | Time: 212.1s
+[Epoch   5/300] lr=0.009990 τ=10.1 | Train: total=0.360865 overlay=0.252478 heatmap=0.012518 shape=0.672842 sym=0.285843 | Valid: total=0.396871 overlay=0.270349 | Best: epoch=1 loss=0.337182 | Time: 212.0s
+[Epoch   6/300] lr=0.009977 τ=9.9 | Train: total=0.327135 overlay=0.238914 heatmap=0.012389 shape=0.593650 sym=0.164663 | Valid: total=0.447462 overlay=0.303386 | Best: epoch=1 loss=0.337182 | Time: 211.8s
+[Epoch   7/300] lr=0.009959 τ=9.8 | Train: total=0.315533 overlay=0.233253 heatmap=0.012327 shape=0.576690 sym=0.122842 | Valid: total=0.386286 overlay=0.285283 | Best: epoch=1 loss=0.337182 | Time: 211.2s
+[Epoch   8/300] lr=0.009935 τ=9.7 | Train: total=0.309014 overlay=0.232284 heatmap=0.012323 shape=0.551709 sym=0.092362 | Valid: total=0.366679 overlay=0.278053 | Best: epoch=1 loss=0.337182 | Time: 215.1s
+[Epoch   9/300] lr=0.009907 τ=9.6 | Train: total=0.301464 overlay=0.227844 heatmap=0.012305 shape=0.550657 sym=0.062494 | Valid: total=0.363735 overlay=0.267147 | Best: epoch=1 loss=0.337182 | Time: 218.1s
+[Epoch  10/300] lr=0.009873 τ=9.5 | Train: total=0.301184 overlay=0.229188 heatmap=0.012277 shape=0.548946 sym=0.048242 | Valid: total=0.343735 overlay=0.254094 | Best: epoch=1 loss=0.337182 | Time: 217.0s
+[Epoch  11/300] lr=0.009835 τ=9.4 | Train: total=0.299164 overlay=0.228947 heatmap=0.012261 shape=0.541110 sym=0.038445 | Valid: total=0.334058 overlay=0.260869 | Best: epoch=11 loss=0.334058 | Time: 198.7s
+[Epoch  12/300] lr=0.009791 τ=9.3 | Train: total=0.297226 overlay=0.228274 heatmap=0.012255 shape=0.529853 sym=0.037118 | Valid: total=0.346332 overlay=0.260447 | Best: epoch=11 loss=0.334058 | Time: 237.0s
+[Epoch  13/300] lr=0.009743 τ=9.2 | Train: total=0.298466 overlay=0.228562 heatmap=0.012253 shape=0.537116 sym=0.039400 | Valid: total=0.363626 overlay=0.272933 | Best: epoch=11 loss=0.334058 | Time: 385.8s
+[Epoch  14/300] lr=0.009689 τ=9.1 | Train: total=0.298709 overlay=0.229145 heatmap=0.012249 shape=0.536004 sym=0.037150 | Valid: total=0.350402 overlay=0.265233 | Best: epoch=11 loss=0.334058 | Time: 421.2s
+[Epoch  15/300] lr=0.009631 τ=9.1 | Train: total=0.297373 overlay=0.228088 heatmap=0.012248 shape=0.540735 sym=0.029637 | Valid: total=0.347144 overlay=0.258692 | Best: epoch=11 loss=0.334058 | Time: 450.0s
+[Epoch  16/300] lr=0.009568 τ=9.0 | Train: total=0.296452 overlay=0.228237 heatmap=0.012243 shape=0.532242 sym=0.027477 | Valid: total=0.350156 overlay=0.261783 | Best: epoch=11 loss=0.334058 | Time: 449.6s
+[Epoch  17/300] lr=0.009500 τ=8.9 | Train: total=0.296851 overlay=0.227562 heatmap=0.012245 shape=0.541200 sym=0.029248 | Valid: total=0.347198 overlay=0.259219 | Best: epoch=11 loss=0.334058 | Time: 449.2s
+[Epoch  18/300] lr=0.009427 τ=8.8 | Train: total=0.296066 overlay=0.227479 heatmap=0.012244 shape=0.538030 sym=0.025404 | Valid: total=0.321858 overlay=0.252947 | Best: epoch=18 loss=0.321858 | Time: 447.5s
+[Epoch  19/300] lr=0.009350 τ=8.8 | Train: total=0.292956 overlay=0.224811 heatmap=0.012248 shape=0.535542 sym=0.023420 | Valid: total=0.319074 overlay=0.255647 | Best: epoch=19 loss=0.319074 | Time: 450.7s
+[Epoch  20/300] lr=0.009268 τ=8.7 | Train: total=0.294581 overlay=0.227369 heatmap=0.012242 shape=0.529074 sym=0.020631 | Valid: total=0.328113 overlay=0.256760 | Best: epoch=19 loss=0.319074 | Time: 423.3s
+[Epoch  21/300] lr=0.009182 τ=8.6 | Train: total=0.295240 overlay=0.227299 heatmap=0.012244 shape=0.532700 sym=0.024271 | Valid: total=0.324754 overlay=0.255675 | Best: epoch=19 loss=0.319074 | Time: 442.9s
+[Epoch  22/300] lr=0.009092 τ=8.6 | Train: total=0.294538 overlay=0.226858 heatmap=0.012244 shape=0.532190 sym=0.022172 | Valid: total=0.330738 overlay=0.251313 | Best: epoch=19 loss=0.319074 | Time: 444.3s
+[Epoch  23/300] lr=0.008997 τ=8.5 | Train: total=0.294022 overlay=0.227378 heatmap=0.012243 shape=0.524411 sym=0.019601 | Valid: total=0.383448 overlay=0.286839 | Best: epoch=19 loss=0.319074 | Time: 443.2s
+[Epoch  24/300] lr=0.008899 τ=8.4 | Train: total=0.294213 overlay=0.227790 heatmap=0.012244 shape=0.521668 sym=0.020132 | Valid: total=0.353594 overlay=0.264871 | Best: epoch=19 loss=0.319074 | Time: 447.3s
+[Epoch  25/300] lr=0.008796 τ=8.4 | Train: total=0.295367 overlay=0.227606 heatmap=0.012246 shape=0.531594 sym=0.023548 | Valid: total=0.372681 overlay=0.270913 | Best: epoch=19 loss=0.319074 | Time: 446.3s
+[Epoch  26/300] lr=0.008689 τ=8.3 | Train: total=0.295800 overlay=0.229102 heatmap=0.012244 shape=0.523641 sym=0.020899 | Valid: total=0.339756 overlay=0.270255 | Best: epoch=19 loss=0.319074 | Time: 443.9s
+[Epoch  27/300] lr=0.008578 τ=8.3 | Train: total=0.295651 overlay=0.227712 heatmap=0.012245 shape=0.535853 sym=0.021085 | Valid: total=0.320715 overlay=0.254651 | Best: epoch=19 loss=0.319074 | Time: 444.7s
+[Epoch  28/300] lr=0.008464 τ=8.2 | Train: total=0.295238 overlay=0.227317 heatmap=0.012247 shape=0.533577 sym=0.023158 | Valid: total=0.312603 overlay=0.251014 | Best: epoch=28 loss=0.312603 | Time: 446.6s
+[Epoch  29/300] lr=0.008346 τ=8.1 | Train: total=0.293176 overlay=0.226574 heatmap=0.012247 shape=0.523949 sym=0.019598 | Valid: total=0.311803 overlay=0.247723 | Best: epoch=29 loss=0.311803 | Time: 447.1s
+[Epoch  30/300] lr=0.008225 τ=8.1 | Train: total=0.293641 overlay=0.226360 heatmap=0.012244 shape=0.530255 sym=0.020121 | Valid: total=0.321398 overlay=0.259586 | Best: epoch=29 loss=0.311803 | Time: 396.0s
+[Epoch  31/300] lr=0.008100 τ=8.0 | Train: total=0.293200 overlay=0.224921 heatmap=0.012248 shape=0.536485 sym=0.023822 | Valid: total=0.326833 overlay=0.260519 | Best: epoch=29 loss=0.311803 | Time: 431.1s
+[Epoch  32/300] lr=0.007972 τ=8.0 | Train: total=0.295162 overlay=0.228383 heatmap=0.012249 shape=0.526799 sym=0.018499 | Valid: total=0.323433 overlay=0.252263 | Best: epoch=29 loss=0.311803 | Time: 441.1s
+[Epoch  33/300] lr=0.007842 τ=7.9 | Train: total=0.295014 overlay=0.227744 heatmap=0.012246 shape=0.531033 sym=0.019202 | Valid: total=0.318895 overlay=0.257299 | Best: epoch=29 loss=0.311803 | Time: 442.4s
+[Epoch  34/300] lr=0.007708 τ=7.9 | Train: total=0.294807 overlay=0.226542 heatmap=0.012246 shape=0.542096 sym=0.018099 | Valid: total=0.331523 overlay=0.257826 | Best: epoch=29 loss=0.311803 | Time: 443.8s
+[Epoch  35/300] lr=0.007571 τ=7.8 | Train: total=0.293610 overlay=0.226334 heatmap=0.012245 shape=0.533027 sym=0.017276 | Valid: total=0.342985 overlay=0.265296 | Best: epoch=29 loss=0.311803 | Time: 442.0s
+[Epoch  36/300] lr=0.007432 τ=7.8 | Train: total=0.293543 overlay=0.226914 heatmap=0.012245 shape=0.526093 sym=0.017746 | Valid: total=0.318631 overlay=0.255492 | Best: epoch=29 loss=0.311803 | Time: 443.6s
+[Epoch  37/300] lr=0.007290 τ=7.7 | Train: total=0.292542 overlay=0.226038 heatmap=0.012246 shape=0.525011 sym=0.017573 | Valid: total=0.671786 overlay=0.489099 | Best: epoch=29 loss=0.311803 | Time: 445.0s
+[Epoch  38/300] lr=0.007146 τ=7.7 | Train: total=0.291203 overlay=0.224884 heatmap=0.012245 shape=0.523547 sym=0.017190 | Valid: total=0.315782 overlay=0.255485 | Best: epoch=29 loss=0.311803 | Time: 443.6s
+[Epoch  39/300] lr=0.007000 τ=7.6 | Train: total=0.295491 overlay=0.228452 heatmap=0.012246 shape=0.529815 sym=0.018106 | Valid: total=0.323778 overlay=0.256048 | Best: epoch=29 loss=0.311803 | Time: 441.2s
+[Epoch  40/300] lr=0.006851 τ=7.6 | Train: total=0.292277 overlay=0.224904 heatmap=0.012248 shape=0.534314 sym=0.016926 | Valid: total=0.512769 overlay=0.384711 | Best: epoch=29 loss=0.311803 | Time: 440.5s
+[Epoch  41/300] lr=0.006701 τ=7.5 | Train: total=0.293286 overlay=0.225718 heatmap=0.012251 shape=0.535811 sym=0.017359 | Valid: total=0.568063 overlay=0.416146 | Best: epoch=29 loss=0.311803 | Time: 444.8s
+[Epoch  42/300] lr=0.006549 τ=7.5 | Train: total=0.295249 overlay=0.228681 heatmap=0.012243 shape=0.525168 sym=0.018075 | Valid: total=0.470691 overlay=0.356393 | Best: epoch=29 loss=0.311803 | Time: 441.9s
+[Epoch  43/300] lr=0.006396 τ=7.5 | Train: total=0.294321 overlay=0.226926 heatmap=0.012247 shape=0.533585 sym=0.017897 | Valid: total=0.324721 overlay=0.258343 | Best: epoch=29 loss=0.311803 | Time: 448.6s
+[Epoch  44/300] lr=0.006241 τ=7.4 | Train: total=0.294766 overlay=0.227547 heatmap=0.012244 shape=0.531696 sym=0.018057 | Valid: total=1.105487 overlay=0.800776 | Best: epoch=29 loss=0.311803 | Time: 448.7s
+[Epoch  45/300] lr=0.006084 τ=7.4 | Train: total=0.295859 overlay=0.228548 heatmap=0.012245 shape=0.534717 sym=0.015945 | Valid: total=1.099848 overlay=0.796980 | Best: epoch=29 loss=0.311803 | Time: 443.3s
+[Epoch  46/300] lr=0.005927 τ=7.4 | Train: total=0.294812 overlay=0.227629 heatmap=0.012249 shape=0.531666 sym=0.017681 | Valid: total=0.657583 overlay=0.485871 | Best: epoch=29 loss=0.311803 | Time: 443.1s
+[Epoch  47/300] lr=0.005769 τ=7.3 | Train: total=0.294108 overlay=0.227229 heatmap=0.012244 shape=0.531677 sym=0.014674 | Valid: total=0.809248 overlay=0.596217 | Best: epoch=29 loss=0.311803 | Time: 442.4s
+[Epoch  48/300] lr=0.005610 τ=7.3 | Train: total=0.294223 overlay=0.227102 heatmap=0.012246 shape=0.533555 sym=0.015187 | Valid: total=1.109055 overlay=0.803284 | Best: epoch=29 loss=0.311803 | Time: 445.7s
+[Epoch  49/300] lr=0.005450 τ=7.2 | Train: total=0.292664 overlay=0.225692 heatmap=0.012248 shape=0.531550 sym=0.015692 | Valid: total=0.604158 overlay=0.443198 | Best: epoch=29 loss=0.311803 | Time: 443.2s
+[Epoch  50/300] lr=0.005290 τ=7.2 | Train: total=0.294829 overlay=0.229051 heatmap=0.012247 shape=0.519562 sym=0.015751 | Valid: total=0.400552 overlay=0.303091 | Best: epoch=29 loss=0.311803 | Time: 443.5s
+[Epoch  51/300] lr=0.005130 τ=7.2 | Train: total=0.294442 overlay=0.227900 heatmap=0.012246 shape=0.527178 sym=0.015782 | Valid: total=0.467475 overlay=0.349307 | Best: epoch=29 loss=0.311803 | Time: 444.3s
+[Epoch  52/300] lr=0.004970 τ=7.2 | Train: total=0.292534 overlay=0.224181 heatmap=0.012249 shape=0.543096 sym=0.017948 | Valid: total=0.696752 overlay=0.502039 | Best: epoch=29 loss=0.311803 | Time: 441.2s
+[Epoch  53/300] lr=0.004810 τ=7.1 | Train: total=0.294278 overlay=0.226426 heatmap=0.012245 shape=0.534112 sym=0.021956 | Valid: total=0.352642 overlay=0.260085 | Best: epoch=29 loss=0.311803 | Time: 443.6s
+[Epoch  54/300] lr=0.004650 τ=7.1 | Train: total=0.293779 overlay=0.224772 heatmap=0.012242 shape=0.537480 sym=0.030159 | Valid: total=0.323547 overlay=0.253226 | Best: epoch=29 loss=0.311803 | Time: 440.8s
+[Epoch  55/300] lr=0.004490 τ=7.1 | Train: total=0.295352 overlay=0.227301 heatmap=0.012246 shape=0.530975 sym=0.027082 | Valid: total=0.316964 overlay=0.250124 | Best: epoch=29 loss=0.311803 | Time: 442.8s
+[Epoch  56/300] lr=0.004331 τ=7.0 | Train: total=0.295917 overlay=0.228125 heatmap=0.012249 shape=0.529649 sym=0.025786 | Valid: total=0.314367 overlay=0.254321 | Best: epoch=29 loss=0.311803 | Time: 439.9s
+[Epoch  57/300] lr=0.004173 τ=7.0 | Train: total=0.296514 overlay=0.228870 heatmap=0.012246 shape=0.529217 sym=0.024769 | Valid: total=0.315558 overlay=0.248914 | Best: epoch=29 loss=0.311803 | Time: 440.7s
+[Epoch  58/300] lr=0.004016 τ=7.0 | Train: total=0.293048 overlay=0.225225 heatmap=0.012244 shape=0.533998 sym=0.021794 | Valid: total=0.321072 overlay=0.259407 | Best: epoch=29 loss=0.311803 | Time: 443.2s
+[Epoch  59/300] lr=0.003859 τ=7.0 | Train: total=0.295091 overlay=0.226505 heatmap=0.012244 shape=0.538500 sym=0.024921 | Valid: total=0.317492 overlay=0.255265 | Best: epoch=29 loss=0.311803 | Time: 440.5s
+[Epoch  60/300] lr=0.003704 τ=6.9 | Train: total=0.295928 overlay=0.227529 heatmap=0.012244 shape=0.528921 sym=0.032639 | Valid: total=0.332480 overlay=0.265652 | Best: epoch=29 loss=0.311803 | Time: 438.0s
+[Epoch  61/300] lr=0.003551 τ=6.9 | Train: total=0.296839 overlay=0.228456 heatmap=0.012244 shape=0.530478 sym=0.030916 | Valid: total=0.329270 overlay=0.257574 | Best: epoch=29 loss=0.311803 | Time: 434.8s
+[Epoch  62/300] lr=0.003399 τ=6.9 | Train: total=0.296241 overlay=0.228665 heatmap=0.012244 shape=0.527638 sym=0.025678 | Valid: total=0.368729 overlay=0.273459 | Best: epoch=29 loss=0.311803 | Time: 437.2s
+[Epoch  63/300] lr=0.003249 τ=6.9 | Train: total=0.294682 overlay=0.228075 heatmap=0.012245 shape=0.523939 sym=0.019688 | Valid: total=0.330004 overlay=0.254575 | Best: epoch=29 loss=0.311803 | Time: 437.7s
+[Epoch  64/300] lr=0.003100 τ=6.9 | Train: total=0.294864 overlay=0.227528 heatmap=0.012247 shape=0.531706 sym=0.019188 | Valid: total=0.313454 overlay=0.254455 | Best: epoch=29 loss=0.311803 | Time: 437.9s
+[Epoch  65/300] lr=0.002954 τ=6.8 | Train: total=0.292572 overlay=0.224654 heatmap=0.012248 shape=0.536194 sym=0.020509 | Valid: total=0.318783 overlay=0.254773 | Best: epoch=29 loss=0.311803 | Time: 441.9s
+[Epoch  66/300] lr=0.002810 τ=6.8 | Train: total=0.293748 overlay=0.226729 heatmap=0.012247 shape=0.530006 sym=0.017720 | Valid: total=0.350978 overlay=0.263878 | Best: epoch=29 loss=0.311803 | Time: 443.7s
+[Epoch  67/300] lr=0.002668 τ=6.8 | Train: total=0.293807 overlay=0.225455 heatmap=0.012249 shape=0.539102 sym=0.021926 | Valid: total=0.333097 overlay=0.259513 | Best: epoch=29 loss=0.311803 | Time: 443.6s
+[Epoch  68/300] lr=0.002529 τ=6.8 | Train: total=0.293429 overlay=0.225991 heatmap=0.012247 shape=0.534898 sym=0.017012 | Valid: total=0.308240 overlay=0.244234 | Best: epoch=68 loss=0.308240 | Time: 444.1s
+[Epoch  69/300] lr=0.002392 τ=6.8 | Train: total=0.293970 overlay=0.226217 heatmap=0.012245 shape=0.536253 sym=0.018832 | Valid: total=0.323064 overlay=0.254906 | Best: epoch=68 loss=0.308240 | Time: 440.6s
+[Epoch  70/300] lr=0.002258 τ=6.8 | Train: total=0.294421 overlay=0.227061 heatmap=0.012244 shape=0.530971 sym=0.020193 | Valid: total=0.339446 overlay=0.260027 | Best: epoch=68 loss=0.308240 | Time: 441.7s
+[Epoch  71/300] lr=0.002128 τ=6.8 | Train: total=0.295049 overlay=0.227382 heatmap=0.012246 shape=0.536079 sym=0.018132 | Valid: total=0.464510 overlay=0.308924 | Best: epoch=68 loss=0.308240 | Time: 445.2s
+[Epoch  72/300] lr=0.002000 τ=6.7 | Train: total=0.292219 overlay=0.224565 heatmap=0.012247 shape=0.536060 sym=0.018002 | Valid: total=0.348685 overlay=0.271110 | Best: epoch=68 loss=0.308240 | Time: 441.9s
+[Epoch  73/300] lr=0.001875 τ=6.7 | Train: total=0.294317 overlay=0.226935 heatmap=0.012245 shape=0.534503 sym=0.016870 | Valid: total=0.643502 overlay=0.514917 | Best: epoch=68 loss=0.308240 | Time: 440.4s
+[Epoch  74/300] lr=0.001754 τ=6.7 | Train: total=0.291700 overlay=0.225064 heatmap=0.012244 shape=0.527698 sym=0.016224 | Valid: total=1.037210 overlay=0.881292 | Best: epoch=68 loss=0.308240 | Time: 439.7s
+[Epoch  75/300] lr=0.001636 τ=6.7 | Train: total=0.292881 overlay=0.226029 heatmap=0.012249 shape=0.527949 sym=0.018089 | Valid: total=0.323391 overlay=0.254466 | Best: epoch=68 loss=0.308240 | Time: 443.1s
+[Epoch  76/300] lr=0.001522 τ=6.7 | Train: total=0.292525 overlay=0.225801 heatmap=0.012246 shape=0.529728 sym=0.015047 | Valid: total=0.314371 overlay=0.249376 | Best: epoch=68 loss=0.308240 | Time: 449.9s
+[Epoch  77/300] lr=0.001411 τ=6.7 | Train: total=0.290471 overlay=0.224511 heatmap=0.012248 shape=0.523328 sym=0.013793 | Valid: total=0.425046 overlay=0.310600 | Best: epoch=68 loss=0.308240 | Time: 442.6s
+[Epoch  78/300] lr=0.001304 τ=6.7 | Train: total=0.292737 overlay=0.225359 heatmap=0.012249 shape=0.534507 sym=0.016778 | Valid: total=0.345090 overlay=0.267142 | Best: epoch=68 loss=0.308240 | Time: 440.3s
+[Epoch  79/300] lr=0.001201 τ=6.7 | Train: total=0.294168 overlay=0.227978 heatmap=0.012244 shape=0.524029 sym=0.015432 | Valid: total=0.331047 overlay=0.260341 | Best: epoch=68 loss=0.308240 | Time: 269.1s
+[Epoch  80/300] lr=0.001103 τ=6.7 | Train: total=0.293384 overlay=0.226520 heatmap=0.012245 shape=0.530890 sym=0.015299 | Valid: total=0.362171 overlay=0.274249 | Best: epoch=68 loss=0.308240 | Time: 443.0s
+[Epoch  81/300] lr=0.001008 τ=6.7 | Train: total=0.293441 overlay=0.226719 heatmap=0.012243 shape=0.529906 sym=0.014888 | Valid: total=0.344421 overlay=0.265141 | Best: epoch=68 loss=0.308240 | Time: 441.0s
+[Epoch  82/300] lr=0.000918 τ=6.7 | Train: total=0.294203 overlay=0.228244 heatmap=0.012247 shape=0.521550 sym=0.015579 | Valid: total=0.371072 overlay=0.289816 | Best: epoch=68 loss=0.308240 | Time: 441.2s
+[Epoch  83/300] lr=0.000832 τ=6.7 | Train: total=0.294515 overlay=0.227748 heatmap=0.012246 shape=0.530685 sym=0.014535 | Valid: total=0.330320 overlay=0.256815 | Best: epoch=68 loss=0.308240 | Time: 443.5s
+[Epoch  84/300] lr=0.000750 τ=6.7 | Train: total=0.291588 overlay=0.224800 heatmap=0.012244 shape=0.530589 sym=0.014852 | Valid: total=0.329810 overlay=0.255189 | Best: epoch=68 loss=0.308240 | Time: 442.2s
+[Epoch  85/300] lr=0.000673 τ=6.6 | Train: total=0.292907 overlay=0.226067 heatmap=0.012247 shape=0.531442 sym=0.014487 | Valid: total=0.411718 overlay=0.325310 | Best: epoch=68 loss=0.308240 | Time: 438.5s
+[Epoch  86/300] lr=0.000600 τ=6.6 | Train: total=0.294376 overlay=0.227363 heatmap=0.012248 shape=0.532686 sym=0.014966 | Valid: total=0.563816 overlay=0.451694 | Best: epoch=68 loss=0.308240 | Time: 443.7s
+[Epoch  87/300] lr=0.000532 τ=6.6 | Train: total=0.293235 overlay=0.226543 heatmap=0.012245 shape=0.530645 sym=0.013826 | Valid: total=0.341389 overlay=0.265651 | Best: epoch=68 loss=0.308240 | Time: 441.8s
+[Epoch  88/300] lr=0.000469 τ=6.6 | Train: total=0.295737 overlay=0.228643 heatmap=0.012249 shape=0.533072 sym=0.015371 | Valid: total=0.342379 overlay=0.263230 | Best: epoch=68 loss=0.308240 | Time: 441.6s
+[Epoch  89/300] lr=0.000411 τ=6.6 | Train: total=0.292712 overlay=0.225946 heatmap=0.012247 shape=0.531659 sym=0.013524 | Valid: total=0.344674 overlay=0.267365 | Best: epoch=68 loss=0.308240 | Time: 443.1s
+[Epoch  90/300] lr=0.000357 τ=6.6 | Train: total=0.293157 overlay=0.226477 heatmap=0.012244 shape=0.529550 sym=0.014804 | Valid: total=0.343922 overlay=0.267426 | Best: epoch=68 loss=0.308240 | Time: 444.2s
+[Epoch  91/300] lr=0.000309 τ=6.6 | Train: total=0.293698 overlay=0.226969 heatmap=0.012244 shape=0.530928 sym=0.013923 | Valid: total=0.340199 overlay=0.263154 | Best: epoch=68 loss=0.308240 | Time: 442.7s
+[Epoch  92/300] lr=0.000265 τ=6.6 | Train: total=0.293899 overlay=0.226928 heatmap=0.012245 shape=0.533038 sym=0.014216 | Valid: total=0.393258 overlay=0.303004 | Best: epoch=68 loss=0.308240 | Time: 439.7s
+[Epoch  93/300] lr=0.000227 τ=6.6 | Train: total=0.293903 overlay=0.227348 heatmap=0.012242 shape=0.529089 sym=0.014033 | Valid: total=0.322462 overlay=0.254510 | Best: epoch=68 loss=0.308240 | Time: 443.7s
+[Epoch  94/300] lr=0.000193 τ=6.6 | Train: total=0.293392 overlay=0.226658 heatmap=0.012242 shape=0.531940 sym=0.012973 | Valid: total=0.334979 overlay=0.262537 | Best: epoch=68 loss=0.308240 | Time: 442.6s
+[Epoch  95/300] lr=0.000165 τ=6.6 | Train: total=0.292946 overlay=0.226650 heatmap=0.012241 shape=0.525431 sym=0.015120 | Valid: total=0.352810 overlay=0.271227 | Best: epoch=68 loss=0.308240 | Time: 442.1s
+[Epoch  96/300] lr=0.000141 τ=6.6 | Train: total=0.292707 overlay=0.226000 heatmap=0.012247 shape=0.531864 sym=0.012733 | Valid: total=0.319410 overlay=0.251370 | Best: epoch=68 loss=0.308240 | Time: 443.1s
+[Epoch  97/300] lr=0.000123 τ=6.6 | Train: total=0.292044 overlay=0.225892 heatmap=0.012245 shape=0.525615 sym=0.013455 | Valid: total=0.315977 overlay=0.255351 | Best: epoch=68 loss=0.308240 | Time: 444.3s
+[Epoch  98/300] lr=0.000110 τ=6.6 | Train: total=0.293918 overlay=0.227327 heatmap=0.012244 shape=0.529021 sym=0.014454 | Valid: total=0.316520 overlay=0.252779 | Best: epoch=68 loss=0.308240 | Time: 444.4s
+[Epoch  99/300] lr=0.000103 τ=6.6 | Train: total=0.294477 overlay=0.227774 heatmap=0.012243 shape=0.529639 sym=0.014968 | Valid: total=0.320587 overlay=0.252794 | Best: epoch=68 loss=0.308240 | Time: 443.2s
+[Epoch 100/300] lr=0.002550 τ=6.6 | Train: total=0.291653 overlay=0.225957 heatmap=0.012248 shape=0.519385 sym=0.015098 | Valid: total=0.333272 overlay=0.259617 | Best: epoch=68 loss=0.308240 | Time: 440.7s
+
+======================================================================
+  [课程学习] 切换到第2阶段 (Epoch 101)
+  PSF sigma上限: 1.2
+  非对称模糊sigma_y上限: 2.5
+  离焦inner_sigma上限: 1.8
+  CCD噪声read_std上限: 12.0
+  旋转范围: (-1.5, 1.5)
+======================================================================
+[Epoch 101/300] lr=0.005000 τ=6.6 | Train: total=0.295527 overlay=0.229047 heatmap=0.012248 shape=0.526597 sym=0.015725 | Valid: total=0.346569 overlay=0.268474 | Best: epoch=68 loss=0.308240 | Time: 440.9s
+[Epoch 102/300] lr=0.005000 τ=6.6 | Train: total=0.293016 overlay=0.227272 heatmap=0.012246 shape=0.519355 sym=0.015622 | Valid: total=0.317413 overlay=0.252554 | Best: epoch=68 loss=0.308240 | Time: 440.0s
+[Epoch 103/300] lr=0.004999 τ=6.6 | Train: total=0.295726 overlay=0.229222 heatmap=0.012240 shape=0.525045 sym=0.017596 | Valid: total=0.314270 overlay=0.247410 | Best: epoch=68 loss=0.308240 | Time: 442.9s
+[Epoch 104/300] lr=0.004995 τ=6.5 | Train: total=0.291020 overlay=0.223768 heatmap=0.012243 shape=0.532557 sym=0.017529 | Valid: total=0.318797 overlay=0.252954 | Best: epoch=68 loss=0.308240 | Time: 440.4s
+[Epoch 105/300] lr=0.004989 τ=6.5 | Train: total=0.292072 overlay=0.224929 heatmap=0.012243 shape=0.528680 sym=0.020321 | Valid: total=0.349628 overlay=0.267511 | Best: epoch=68 loss=0.308240 | Time: 440.2s
+[Epoch 106/300] lr=0.004980 τ=6.5 | Train: total=0.297818 overlay=0.226721 heatmap=0.012260 shape=0.542878 sym=0.045494 | Valid: total=0.450396 overlay=0.348360 | Best: epoch=68 loss=0.308240 | Time: 442.7s
+[Epoch 107/300] lr=0.004969 τ=6.4 | Train: total=0.298969 overlay=0.228058 heatmap=0.012276 shape=0.546428 sym=0.039922 | Valid: total=0.337178 overlay=0.265159 | Best: epoch=68 loss=0.308240 | Time: 444.5s
+[Epoch 108/300] lr=0.004955 τ=6.4 | Train: total=0.299090 overlay=0.228786 heatmap=0.012278 shape=0.540276 sym=0.039983 | Valid: total=0.322318 overlay=0.257707 | Best: epoch=68 loss=0.308240 | Time: 442.8s
+[Epoch 109/300] lr=0.004939 τ=6.3 | Train: total=0.297530 overlay=0.228037 heatmap=0.012279 shape=0.540662 sym=0.031488 | Valid: total=0.334922 overlay=0.259271 | Best: epoch=68 loss=0.308240 | Time: 445.3s
+[Epoch 110/300] lr=0.004920 τ=6.3 | Train: total=0.296871 overlay=0.227727 heatmap=0.012274 shape=0.541108 sym=0.027583 | Valid: total=0.426422 overlay=0.305802 | Best: epoch=68 loss=0.308240 | Time: 443.8s
+[Epoch 111/300] lr=0.004899 τ=6.3 | Train: total=0.297115 overlay=0.228326 heatmap=0.012274 shape=0.538065 sym=0.027074 | Valid: total=0.359223 overlay=0.271638 | Best: epoch=68 loss=0.308240 | Time: 442.8s
+[Epoch 112/300] lr=0.004875 τ=6.3 | Train: total=0.297117 overlay=0.229433 heatmap=0.012266 shape=0.526934 sym=0.027251 | Valid: total=0.374293 overlay=0.286311 | Best: epoch=68 loss=0.308240 | Time: 440.6s
+[Epoch 113/300] lr=0.004849 τ=6.2 | Train: total=0.294403 overlay=0.226925 heatmap=0.012259 shape=0.526073 sym=0.026121 | Valid: total=0.336659 overlay=0.258913 | Best: epoch=68 loss=0.308240 | Time: 443.7s
+[Epoch 114/300] lr=0.004821 τ=6.2 | Train: total=0.296779 overlay=0.228687 heatmap=0.012255 shape=0.533535 sym=0.024833 | Valid: total=0.482180 overlay=0.345665 | Best: epoch=68 loss=0.308240 | Time: 443.3s
+[Epoch 115/300] lr=0.004790 τ=6.2 | Train: total=0.295591 overlay=0.227274 heatmap=0.012253 shape=0.532789 sym=0.027845 | Valid: total=0.321147 overlay=0.254657 | Best: epoch=68 loss=0.308240 | Time: 443.1s
+[Epoch 116/300] lr=0.004757 τ=6.1 | Train: total=0.294737 overlay=0.226194 heatmap=0.012254 shape=0.538708 sym=0.024179 | Valid: total=0.390287 overlay=0.282789 | Best: epoch=68 loss=0.308240 | Time: 443.3s
+[Epoch 117/300] lr=0.004722 τ=6.1 | Train: total=0.294114 overlay=0.225901 heatmap=0.012253 shape=0.536397 sym=0.023202 | Valid: total=0.815482 overlay=0.640749 | Best: epoch=68 loss=0.308240 | Time: 442.0s
+[Epoch 118/300] lr=0.004685 τ=6.1 | Train: total=0.293324 overlay=0.224802 heatmap=0.012255 shape=0.538878 sym=0.023789 | Valid: total=0.542095 overlay=0.400070 | Best: epoch=68 loss=0.308240 | Time: 440.4s
+[Epoch 119/300] lr=0.004645 τ=6.1 | Train: total=0.293524 overlay=0.224137 heatmap=0.012255 shape=0.548457 sym=0.022865 | Valid: total=0.699214 overlay=0.526848 | Best: epoch=68 loss=0.308240 | Time: 444.2s
+[Epoch 120/300] lr=0.004603 τ=6.0 | Train: total=0.292300 overlay=0.224983 heatmap=0.012255 shape=0.526047 sym=0.024583 | Valid: total=0.362668 overlay=0.282599 | Best: epoch=68 loss=0.308240 | Time: 328.2s
+[Epoch 121/300] lr=0.004559 τ=6.0 | Train: total=0.291586 overlay=0.224112 heatmap=0.012252 shape=0.530494 sym=0.021722 | Valid: total=0.321522 overlay=0.260420 | Best: epoch=68 loss=0.308240 | Time: 442.0s
+[Epoch 122/300] lr=0.004513 τ=6.0 | Train: total=0.293367 overlay=0.225271 heatmap=0.012251 shape=0.535125 sym=0.023324 | Valid: total=0.370241 overlay=0.290620 | Best: epoch=68 loss=0.308240 | Time: 443.7s
+[Epoch 123/300] lr=0.004465 τ=6.0 | Train: total=0.294519 overlay=0.226280 heatmap=0.012252 shape=0.538084 sym=0.021784 | Valid: total=1.087615 overlay=0.799342 | Best: epoch=68 loss=0.308240 | Time: 428.5s
+[Epoch 124/300] lr=0.004416 τ=5.9 | Train: total=0.295068 overlay=0.226673 heatmap=0.012248 shape=0.540317 sym=0.021151 | Valid: total=0.449274 overlay=0.346078 | Best: epoch=68 loss=0.308240 | Time: 445.4s
+[Epoch 125/300] lr=0.004364 τ=5.9 | Train: total=0.296684 overlay=0.228608 heatmap=0.012246 shape=0.529719 sym=0.028584 | Valid: total=1.520154 overlay=1.293824 | Best: epoch=68 loss=0.308240 | Time: 451.4s
+[Epoch 126/300] lr=0.004310 τ=5.9 | Train: total=0.294450 overlay=0.226411 heatmap=0.012249 shape=0.534223 sym=0.023676 | Valid: total=0.948494 overlay=0.792881 | Best: epoch=68 loss=0.308240 | Time: 446.4s
+[Epoch 127/300] lr=0.004254 τ=5.9 | Train: total=0.295546 overlay=0.226382 heatmap=0.012253 shape=0.543030 sym=0.026082 | Valid: total=1.716765 overlay=1.352785 | Best: epoch=68 loss=0.308240 | Time: 450.7s
+[Epoch 128/300] lr=0.004197 τ=5.8 | Train: total=0.295503 overlay=0.227685 heatmap=0.012253 shape=0.535378 sym=0.020276 | Valid: total=1.443530 overlay=1.217208 | Best: epoch=68 loss=0.308240 | Time: 380.0s
+[Epoch 129/300] lr=0.004138 τ=5.8 | Train: total=0.293481 overlay=0.226271 heatmap=0.012254 shape=0.530832 sym=0.018730 | Valid: total=0.653239 overlay=0.501138 | Best: epoch=68 loss=0.308240 | Time: 352.0s
+[Epoch 130/300] lr=0.004078 τ=5.8 | Train: total=0.293508 overlay=0.226218 heatmap=0.012252 shape=0.533507 sym=0.016867 | Valid: total=1.448130 overlay=1.149708 | Best: epoch=68 loss=0.308240 | Time: 440.1s
+[Epoch 131/300] lr=0.004015 τ=5.8 | Train: total=0.292794 overlay=0.226425 heatmap=0.012247 shape=0.524909 sym=0.016311 | Valid: total=1.957965 overlay=1.595499 | Best: epoch=68 loss=0.308240 | Time: 438.2s
+[Epoch 132/300] lr=0.003952 τ=5.8 | Train: total=0.295257 overlay=0.226891 heatmap=0.012256 shape=0.543350 sym=0.017754 | Valid: total=1.084497 overlay=0.856953 | Best: epoch=68 loss=0.308240 | Time: 443.0s
+[Epoch 133/300] lr=0.003887 τ=5.7 | Train: total=0.293793 overlay=0.226804 heatmap=0.012250 shape=0.528648 sym=0.018740 | Valid: total=1.976004 overlay=1.562612 | Best: epoch=68 loss=0.308240 | Time: 440.1s
+[Epoch 134/300] lr=0.003820 τ=5.7 | Train: total=0.294329 overlay=0.226700 heatmap=0.012254 shape=0.536050 sym=0.017701 | Valid: total=2.174842 overlay=1.739011 | Best: epoch=68 loss=0.308240 | Time: 442.4s
+[Epoch 135/300] lr=0.003752 τ=5.7 | Train: total=0.293865 overlay=0.226410 heatmap=0.012248 shape=0.536247 sym=0.015823 | Valid: total=1.199550 overlay=0.983056 | Best: epoch=68 loss=0.308240 | Time: 440.0s
+[Epoch 136/300] lr=0.003683 τ=5.7 | Train: total=0.293601 overlay=0.226410 heatmap=0.012252 shape=0.531755 sym=0.017636 | Valid: total=1.939674 overlay=1.694514 | Best: epoch=68 loss=0.308240 | Time: 442.4s
+[Epoch 137/300] lr=0.003613 τ=5.7 | Train: total=0.292096 overlay=0.224596 heatmap=0.012250 shape=0.536545 sym=0.015950 | Valid: total=1.828691 overlay=1.560762 | Best: epoch=68 loss=0.308240 | Time: 442.1s
+[Epoch 138/300] lr=0.003542 τ=5.7 | Train: total=0.292355 overlay=0.225311 heatmap=0.012251 shape=0.531504 sym=0.016431 | Valid: total=0.480649 overlay=0.371329 | Best: epoch=68 loss=0.308240 | Time: 439.8s
+[Epoch 139/300] lr=0.003469 τ=5.6 | Train: total=0.294942 overlay=0.227159 heatmap=0.012252 shape=0.539367 sym=0.015943 | Valid: total=1.382797 overlay=1.082079 | Best: epoch=68 loss=0.308240 | Time: 442.7s
+[Epoch 140/300] lr=0.003396 τ=5.6 | Train: total=0.291180 overlay=0.223897 heatmap=0.012251 shape=0.534100 sym=0.016220 | Valid: total=1.504565 overlay=1.245638 | Best: epoch=68 loss=0.308240 | Time: 441.4s
+[Epoch 141/300] lr=0.003322 τ=5.6 | Train: total=0.291847 overlay=0.224187 heatmap=0.012252 shape=0.535461 sym=0.018615 | Valid: total=0.389850 overlay=0.288821 | Best: epoch=68 loss=0.308240 | Time: 443.2s
+[Epoch 142/300] lr=0.003247 τ=5.6 | Train: total=0.293362 overlay=0.225872 heatmap=0.012250 shape=0.535934 sym=0.016473 | Valid: total=0.341535 overlay=0.261267 | Best: epoch=68 loss=0.308240 | Time: 441.8s
+[Epoch 143/300] lr=0.003171 τ=5.6 | Train: total=0.296080 overlay=0.228888 heatmap=0.012254 shape=0.534081 sym=0.015303 | Valid: total=0.919035 overlay=0.547640 | Best: epoch=68 loss=0.308240 | Time: 441.0s
+[Epoch 144/300] lr=0.003095 τ=5.6 | Train: total=0.294794 overlay=0.228405 heatmap=0.012249 shape=0.524912 sym=0.016490 | Valid: total=0.340755 overlay=0.265299 | Best: epoch=68 loss=0.308240 | Time: 444.3s
+[Epoch 145/300] lr=0.003018 τ=5.5 | Train: total=0.295069 overlay=0.228868 heatmap=0.012253 shape=0.525063 sym=0.014414 | Valid: total=0.324942 overlay=0.254143 | Best: epoch=68 loss=0.308240 | Time: 442.7s
+[Epoch 146/300] lr=0.002941 τ=5.5 | Train: total=0.295950 overlay=0.229143 heatmap=0.012253 shape=0.530238 sym=0.015306 | Valid: total=0.329464 overlay=0.257403 | Best: epoch=68 loss=0.308240 | Time: 438.8s
+[Epoch 147/300] lr=0.002863 τ=5.5 | Train: total=0.290925 overlay=0.224518 heatmap=0.012253 shape=0.526681 sym=0.014855 | Valid: total=0.355955 overlay=0.265986 | Best: epoch=68 loss=0.308240 | Time: 441.6s
+[Epoch 148/300] lr=0.002785 τ=5.5 | Train: total=0.292691 overlay=0.224671 heatmap=0.012254 shape=0.541159 sym=0.016508 | Valid: total=0.335087 overlay=0.259345 | Best: epoch=68 loss=0.308240 | Time: 441.7s
+[Epoch 149/300] lr=0.002707 τ=5.5 | Train: total=0.292967 overlay=0.226592 heatmap=0.012252 shape=0.526194 sym=0.015029 | Valid: total=0.334447 overlay=0.258956 | Best: epoch=68 loss=0.308240 | Time: 442.5s
+[Epoch 150/300] lr=0.002629 τ=5.5 | Train: total=0.293284 overlay=0.226654 heatmap=0.012251 shape=0.529168 sym=0.014624 | Valid: total=0.330368 overlay=0.256530 | Best: epoch=68 loss=0.308240 | Time: 439.4s
+[Epoch 151/300] lr=0.002550 τ=5.5 | Train: total=0.293916 overlay=0.227006 heatmap=0.012251 shape=0.530680 sym=0.015912 | Valid: total=0.442618 overlay=0.316424 | Best: epoch=68 loss=0.308240 | Time: 447.1s
+[Epoch 152/300] lr=0.002471 τ=5.5 | Train: total=0.292722 overlay=0.226255 heatmap=0.012251 shape=0.527721 sym=0.014447 | Valid: total=0.498796 overlay=0.359002 | Best: epoch=68 loss=0.308240 | Time: 442.4s
+[Epoch 153/300] lr=0.002393 τ=5.4 | Train: total=0.293464 overlay=0.227004 heatmap=0.012250 shape=0.527964 sym=0.014133 | Valid: total=0.421116 overlay=0.295873 | Best: epoch=68 loss=0.308240 | Time: 439.9s
+[Epoch 154/300] lr=0.002315 τ=5.4 | Train: total=0.292873 overlay=0.226186 heatmap=0.012247 shape=0.531113 sym=0.013279 | Valid: total=0.680080 overlay=0.377776 | Best: epoch=68 loss=0.308240 | Time: 440.5s
+[Epoch 155/300] lr=0.002237 τ=5.4 | Train: total=0.293499 overlay=0.226319 heatmap=0.012248 shape=0.533471 sym=0.015849 | Valid: total=0.446068 overlay=0.321600 | Best: epoch=68 loss=0.308240 | Time: 441.9s
+[Epoch 156/300] lr=0.002159 τ=5.4 | Train: total=0.294091 overlay=0.228029 heatmap=0.012247 shape=0.524419 sym=0.013729 | Valid: total=0.375028 overlay=0.273683 | Best: epoch=68 loss=0.308240 | Time: 443.3s
+[Epoch 157/300] lr=0.002082 τ=5.4 | Train: total=0.292170 overlay=0.225239 heatmap=0.012252 shape=0.532001 sym=0.014780 | Valid: total=0.899148 overlay=0.550373 | Best: epoch=68 loss=0.308240 | Time: 441.1s
+[Epoch 158/300] lr=0.002005 τ=5.4 | Train: total=0.292173 overlay=0.226515 heatmap=0.012253 shape=0.520420 sym=0.013636 | Valid: total=0.350840 overlay=0.265943 | Best: epoch=68 loss=0.308240 | Time: 440.9s
+[Epoch 159/300] lr=0.001929 τ=5.4 | Train: total=0.294343 overlay=0.226863 heatmap=0.012252 shape=0.535830 sym=0.016459 | Valid: total=0.565652 overlay=0.369938 | Best: epoch=68 loss=0.308240 | Time: 441.0s
+[Epoch 160/300] lr=0.001853 τ=5.4 | Train: total=0.293853 overlay=0.226872 heatmap=0.012248 shape=0.532646 sym=0.014688 | Valid: total=0.575114 overlay=0.377674 | Best: epoch=68 loss=0.308240 | Time: 439.4s
+[Epoch 161/300] lr=0.001778 τ=5.4 | Train: total=0.292235 overlay=0.225136 heatmap=0.012255 shape=0.533838 sym=0.014605 | Valid: total=1.189260 overlay=0.787974 | Best: epoch=68 loss=0.308240 | Time: 440.9s
+[Epoch 162/300] lr=0.001704 τ=5.4 | Train: total=0.290869 overlay=0.223323 heatmap=0.012251 shape=0.539721 sym=0.013231 | Valid: total=0.371394 overlay=0.280870 | Best: epoch=68 loss=0.308240 | Time: 439.4s
+[Epoch 163/300] lr=0.001631 τ=5.3 | Train: total=0.294190 overlay=0.226893 heatmap=0.012247 shape=0.526171 sym=0.024335 | Valid: total=0.334482 overlay=0.263131 | Best: epoch=68 loss=0.308240 | Time: 442.0s
+[Epoch 164/300] lr=0.001558 τ=5.3 | Train: total=0.295208 overlay=0.227333 heatmap=0.012252 shape=0.537085 sym=0.019138 | Valid: total=0.351358 overlay=0.265092 | Best: epoch=68 loss=0.308240 | Time: 440.5s
+[Epoch 165/300] lr=0.001487 τ=5.3 | Train: total=0.292759 overlay=0.226445 heatmap=0.012248 shape=0.525850 sym=0.014806 | Valid: total=0.375045 overlay=0.278877 | Best: epoch=68 loss=0.308240 | Time: 440.3s
+[Epoch 166/300] lr=0.001417 τ=5.3 | Train: total=0.293394 overlay=0.226210 heatmap=0.012255 shape=0.534535 sym=0.014752 | Valid: total=0.361936 overlay=0.274192 | Best: epoch=68 loss=0.308240 | Time: 441.7s
+[Epoch 167/300] lr=0.001348 τ=5.3 | Train: total=0.292490 overlay=0.226237 heatmap=0.012253 shape=0.525526 sym=0.014470 | Valid: total=0.343651 overlay=0.260967 | Best: epoch=68 loss=0.308240 | Time: 438.2s
+[Epoch 168/300] lr=0.001280 τ=5.3 | Train: total=0.292872 overlay=0.225915 heatmap=0.012257 shape=0.533701 sym=0.013297 | Valid: total=0.362421 overlay=0.270868 | Best: epoch=68 loss=0.308240 | Time: 443.5s
+[Epoch 169/300] lr=0.001213 τ=5.3 | Train: total=0.293929 overlay=0.227356 heatmap=0.012256 shape=0.529469 sym=0.013705 | Valid: total=0.359525 overlay=0.269418 | Best: epoch=68 loss=0.308240 | Time: 442.8s
+[Epoch 170/300] lr=0.001148 τ=5.3 | Train: total=0.291134 overlay=0.224864 heatmap=0.012257 shape=0.526976 sym=0.013159 | Valid: total=0.373547 overlay=0.279359 | Best: epoch=68 loss=0.308240 | Time: 441.0s
+[Epoch 171/300] lr=0.001085 τ=5.3 | Train: total=0.293519 overlay=0.226894 heatmap=0.012253 shape=0.531440 sym=0.012278 | Valid: total=0.370730 overlay=0.286123 | Best: epoch=68 loss=0.308240 | Time: 438.3s
+[Epoch 172/300] lr=0.001022 τ=5.3 | Train: total=0.295823 overlay=0.228513 heatmap=0.012257 shape=0.536599 sym=0.013943 | Valid: total=0.419941 overlay=0.291917 | Best: epoch=68 loss=0.308240 | Time: 441.2s
+[Epoch 173/300] lr=0.000962 τ=5.3 | Train: total=0.295030 overlay=0.226932 heatmap=0.012257 shape=0.545272 sym=0.013144 | Valid: total=0.384186 overlay=0.287752 | Best: epoch=68 loss=0.308240 | Time: 441.8s
+[Epoch 174/300] lr=0.000903 τ=5.3 | Train: total=0.293783 overlay=0.227155 heatmap=0.012259 shape=0.530452 sym=0.013239 | Valid: total=0.821042 overlay=0.507749 | Best: epoch=68 loss=0.308240 | Time: 441.0s
+[Epoch 175/300] lr=0.000846 τ=5.3 | Train: total=0.293851 overlay=0.226576 heatmap=0.012258 shape=0.536957 sym=0.013212 | Valid: total=0.538102 overlay=0.362239 | Best: epoch=68 loss=0.308240 | Time: 444.2s
+[Epoch 176/300] lr=0.000790 τ=5.3 | Train: total=0.292472 overlay=0.225334 heatmap=0.012254 shape=0.535302 sym=0.013530 | Valid: total=1.375458 overlay=1.067221 | Best: epoch=68 loss=0.308240 | Time: 439.1s
+[Epoch 177/300] lr=0.000736 τ=5.3 | Train: total=0.292221 overlay=0.226036 heatmap=0.012253 shape=0.526330 sym=0.012980 | Valid: total=0.842258 overlay=0.643457 | Best: epoch=68 loss=0.308240 | Time: 441.4s
+[Epoch 178/300] lr=0.000684 τ=5.3 | Train: total=0.292022 overlay=0.225340 heatmap=0.012252 shape=0.531164 sym=0.013134 | Valid: total=0.912042 overlay=0.694658 | Best: epoch=68 loss=0.308240 | Time: 440.5s
+[Epoch 179/300] lr=0.000635 τ=5.3 | Train: total=0.291354 overlay=0.225757 heatmap=0.012251 shape=0.520971 sym=0.012484 | Valid: total=1.946239 overlay=1.444376 | Best: epoch=68 loss=0.308240 | Time: 439.3s
+[Epoch 180/300] lr=0.000587 τ=5.3 | Train: total=0.292057 overlay=0.226096 heatmap=0.012252 shape=0.524643 sym=0.012443 | Valid: total=1.544426 overlay=1.240748 | Best: epoch=68 loss=0.308240 | Time: 444.4s
+[Epoch 181/300] lr=0.000541 τ=5.3 | Train: total=0.291782 overlay=0.224567 heatmap=0.012254 shape=0.536946 sym=0.012664 | Valid: total=1.763615 overlay=1.431008 | Best: epoch=68 loss=0.308240 | Time: 441.2s
+[Epoch 182/300] lr=0.000497 τ=5.3 | Train: total=0.293331 overlay=0.226585 heatmap=0.012253 shape=0.532524 sym=0.012409 | Valid: total=0.746960 overlay=0.572429 | Best: epoch=68 loss=0.308240 | Time: 440.5s
+[Epoch 183/300] lr=0.000455 τ=5.3 | Train: total=0.292853 overlay=0.226137 heatmap=0.012253 shape=0.531197 sym=0.013437 | Valid: total=1.362718 overlay=1.058311 | Best: epoch=68 loss=0.308240 | Time: 442.9s
+[Epoch 184/300] lr=0.000415 τ=5.3 | Train: total=0.290911 overlay=0.224750 heatmap=0.012253 shape=0.526382 sym=0.012706 | Valid: total=1.558641 overlay=1.212541 | Best: epoch=68 loss=0.308240 | Time: 439.1s
+[Epoch 185/300] lr=0.000378 τ=5.2 | Train: total=0.293845 overlay=0.227302 heatmap=0.012248 shape=0.531416 sym=0.011535 | Valid: total=1.653553 overlay=1.214883 | Best: epoch=68 loss=0.308240 | Time: 440.4s
+[Epoch 186/300] lr=0.000343 τ=5.2 | Train: total=0.292641 overlay=0.226086 heatmap=0.012254 shape=0.530798 sym=0.012216 | Valid: total=2.290337 overlay=1.778974 | Best: epoch=68 loss=0.308240 | Time: 441.9s
+[Epoch 187/300] lr=0.000310 τ=5.2 | Train: total=0.291624 overlay=0.225177 heatmap=0.012254 shape=0.530534 sym=0.011389 | Valid: total=2.215337 overlay=1.699884 | Best: epoch=68 loss=0.308240 | Time: 440.8s
+[Epoch 188/300] lr=0.000279 τ=5.2 | Train: total=0.292711 overlay=0.226086 heatmap=0.012252 shape=0.531497 sym=0.012238 | Valid: total=1.306605 overlay=1.019443 | Best: epoch=68 loss=0.308240 | Time: 442.6s
+[Epoch 189/300] lr=0.000251 τ=5.2 | Train: total=0.292908 overlay=0.226304 heatmap=0.012249 shape=0.530231 sym=0.013319 | Valid: total=2.035645 overlay=1.452447 | Best: epoch=68 loss=0.308240 | Time: 438.5s
+[Epoch 190/300] lr=0.000225 τ=5.2 | Train: total=0.293785 overlay=0.227300 heatmap=0.012254 shape=0.530052 sym=0.012260 | Valid: total=1.588670 overlay=1.184891 | Best: epoch=68 loss=0.308240 | Time: 440.4s
+[Epoch 191/300] lr=0.000201 τ=5.2 | Train: total=0.292730 overlay=0.226859 heatmap=0.012249 shape=0.524424 sym=0.011791 | Valid: total=2.193142 overlay=1.694649 | Best: epoch=68 loss=0.308240 | Time: 438.5s
+[Epoch 192/300] lr=0.000180 τ=5.2 | Train: total=0.291631 overlay=0.225426 heatmap=0.012255 shape=0.528124 sym=0.011374 | Valid: total=1.553868 overlay=1.118430 | Best: epoch=68 loss=0.308240 | Time: 441.7s
+[Epoch 193/300] lr=0.000161 τ=5.2 | Train: total=0.293823 overlay=0.227708 heatmap=0.012251 shape=0.527831 sym=0.010810 | Valid: total=1.762058 overlay=1.378644 | Best: epoch=68 loss=0.308240 | Time: 443.3s
+[Epoch 194/300] lr=0.000145 τ=5.2 | Train: total=0.293088 overlay=0.226803 heatmap=0.012254 shape=0.528111 sym=0.012203 | Valid: total=1.274014 overlay=0.886099 | Best: epoch=68 loss=0.308240 | Time: 441.4s
+[Epoch 195/300] lr=0.000131 τ=5.2 | Train: total=0.290360 overlay=0.223956 heatmap=0.012251 shape=0.529653 sym=0.011879 | Valid: total=1.188800 overlay=0.788391 | Best: epoch=68 loss=0.308240 | Time: 440.7s
+[Epoch 196/300] lr=0.000120 τ=5.2 | Train: total=0.292754 overlay=0.226698 heatmap=0.012248 shape=0.527902 sym=0.010180 | Valid: total=1.561708 overlay=1.131448 | Best: epoch=68 loss=0.308240 | Time: 440.7s
+[Epoch 197/300] lr=0.000111 τ=5.2 | Train: total=0.292033 overlay=0.226072 heatmap=0.012250 shape=0.524607 sym=0.012508 | Valid: total=1.248745 overlay=0.959139 | Best: epoch=68 loss=0.308240 | Time: 440.4s
+[Epoch 198/300] lr=0.000105 τ=5.2 | Train: total=0.291974 overlay=0.225595 heatmap=0.012250 shape=0.530302 sym=0.010994 | Valid: total=1.631110 overlay=1.121333 | Best: epoch=68 loss=0.308240 | Time: 442.1s
+[Epoch 199/300] lr=0.000101 τ=5.2 | Train: total=0.294262 overlay=0.227675 heatmap=0.012249 shape=0.531517 sym=0.011863 | Valid: total=1.785844 overlay=1.436002 | Best: epoch=68 loss=0.308240 | Time: 438.7s
+[Epoch 200/300] lr=0.001005 τ=5.2 | Train: total=0.293040 overlay=0.226428 heatmap=0.012252 shape=0.530683 sym=0.012917 | Valid: total=1.483022 overlay=1.165038 | Best: epoch=68 loss=0.308240 | Time: 442.3s
+
+======================================================================
+  [课程学习] 切换到第3阶段 (Epoch 201)
+  PSF sigma上限: 1.5
+  非对称模糊sigma_y上限: 3.5
+  离焦inner_sigma上限: 2.5
+  CCD噪声read_std上限: 15.0
+  旋转范围: (-2.0, 2.0)
+======================================================================
+[Epoch 201/300] lr=0.002000 τ=5.2 | Train: total=0.293871 overlay=0.226823 heatmap=0.012252 shape=0.534874 sym=0.013097 | Valid: total=1.819559 overlay=1.355081 | Best: epoch=68 loss=0.308240 | Time: 443.3s
+[Epoch 202/300] lr=0.002000 τ=5.2 | Train: total=0.292233 overlay=0.226216 heatmap=0.012247 shape=0.524577 sym=0.013121 | Valid: total=0.733872 overlay=0.531330 | Best: epoch=68 loss=0.308240 | Time: 440.7s
+[Epoch 203/300] lr=0.001999 τ=5.2 | Train: total=0.291674 overlay=0.225188 heatmap=0.012253 shape=0.529416 sym=0.012918 | Valid: total=0.557586 overlay=0.389936 | Best: epoch=68 loss=0.308240 | Time: 444.2s
+[Epoch 204/300] lr=0.001998 τ=5.2 | Train: total=0.292489 overlay=0.225883 heatmap=0.012246 shape=0.530551 sym=0.013055 | Valid: total=0.447142 overlay=0.334445 | Best: epoch=68 loss=0.308240 | Time: 442.7s
+[Epoch 205/300] lr=0.001995 τ=5.2 | Train: total=0.294186 overlay=0.226473 heatmap=0.012254 shape=0.533785 sym=0.020797 | Valid: total=0.763995 overlay=0.525838 | Best: epoch=68 loss=0.308240 | Time: 443.3s
+[Epoch 206/300] lr=0.001992 τ=5.2 | Train: total=0.294203 overlay=0.227107 heatmap=0.012255 shape=0.527029 sym=0.021379 | Valid: total=0.326781 overlay=0.258660 | Best: epoch=68 loss=0.308240 | Time: 441.5s
+[Epoch 207/300] lr=0.001987 τ=5.2 | Train: total=0.295877 overlay=0.228256 heatmap=0.012260 shape=0.534264 sym=0.019352 | Valid: total=0.458456 overlay=0.333910 | Best: epoch=68 loss=0.308240 | Time: 441.4s
+[Epoch 208/300] lr=0.001982 τ=5.2 | Train: total=0.295148 overlay=0.227935 heatmap=0.012267 shape=0.532919 sym=0.016534 | Valid: total=0.419721 overlay=0.303234 | Best: epoch=68 loss=0.308240 | Time: 441.3s
+[Epoch 209/300] lr=0.001975 τ=5.1 | Train: total=0.292478 overlay=0.224497 heatmap=0.012264 shape=0.541702 sym=0.015458 | Valid: total=0.374877 overlay=0.277130 | Best: epoch=68 loss=0.308240 | Time: 442.4s
+[Epoch 210/300] lr=0.001967 τ=5.1 | Train: total=0.291586 overlay=0.223982 heatmap=0.012264 shape=0.538561 sym=0.014843 | Valid: total=0.360323 overlay=0.271737 | Best: epoch=68 loss=0.308240 | Time: 443.0s
+[Epoch 211/300] lr=0.001959 τ=5.1 | Train: total=0.293262 overlay=0.225956 heatmap=0.012261 shape=0.534934 sym=0.015510 | Valid: total=0.406579 overlay=0.287591 | Best: epoch=68 loss=0.308240 | Time: 440.8s
+[Epoch 212/300] lr=0.001949 τ=5.1 | Train: total=0.292563 overlay=0.226384 heatmap=0.012261 shape=0.525766 sym=0.013410 | Valid: total=0.626472 overlay=0.391938 | Best: epoch=68 loss=0.308240 | Time: 440.7s
+[Epoch 213/300] lr=0.001939 τ=5.1 | Train: total=0.290939 overlay=0.223991 heatmap=0.012264 shape=0.533015 sym=0.013827 | Valid: total=0.477765 overlay=0.331719 | Best: epoch=68 loss=0.308240 | Time: 441.9s
+[Epoch 214/300] lr=0.001927 τ=5.1 | Train: total=0.295530 overlay=0.228202 heatmap=0.012259 shape=0.532933 sym=0.017756 | Valid: total=0.345955 overlay=0.260320 | Best: epoch=68 loss=0.308240 | Time: 440.1s
+[Epoch 215/300] lr=0.001915 τ=5.1 | Train: total=0.294076 overlay=0.225963 heatmap=0.012268 shape=0.538613 sym=0.019834 | Valid: total=0.557159 overlay=0.376886 | Best: epoch=68 loss=0.308240 | Time: 438.5s
+[Epoch 216/300] lr=0.001901 τ=5.1 | Train: total=0.292400 overlay=0.225312 heatmap=0.012257 shape=0.531286 sym=0.017021 | Valid: total=0.380416 overlay=0.284463 | Best: epoch=68 loss=0.308240 | Time: 441.0s
+[Epoch 217/300] lr=0.001887 τ=5.1 | Train: total=0.294510 overlay=0.227487 heatmap=0.012263 shape=0.529886 sym=0.017711 | Valid: total=0.373589 overlay=0.271036 | Best: epoch=68 loss=0.308240 | Time: 439.1s
+[Epoch 218/300] lr=0.001872 τ=5.1 | Train: total=0.292304 overlay=0.224866 heatmap=0.012258 shape=0.536672 sym=0.015119 | Valid: total=0.383953 overlay=0.269319 | Best: epoch=68 loss=0.308240 | Time: 439.4s
+[Epoch 219/300] lr=0.001856 τ=5.1 | Train: total=0.293113 overlay=0.227256 heatmap=0.012261 shape=0.520829 sym=0.015127 | Valid: total=0.395861 overlay=0.283330 | Best: epoch=68 loss=0.308240 | Time: 440.4s
+[Epoch 220/300] lr=0.001839 τ=5.0 | Train: total=0.292745 overlay=0.225611 heatmap=0.012265 shape=0.534273 sym=0.014416 | Valid: total=0.373066 overlay=0.267310 | Best: epoch=68 loss=0.308240 | Time: 442.2s
+[Epoch 221/300] lr=0.001821 τ=5.0 | Train: total=0.291076 overlay=0.224654 heatmap=0.012264 shape=0.527679 sym=0.013902 | Valid: total=0.412092 overlay=0.296833 | Best: epoch=68 loss=0.308240 | Time: 439.5s
+[Epoch 222/300] lr=0.001802 τ=5.0 | Train: total=0.291299 overlay=0.224636 heatmap=0.012259 shape=0.530413 sym=0.013630 | Valid: total=0.463089 overlay=0.326628 | Best: epoch=68 loss=0.308240 | Time: 441.8s
+[Epoch 223/300] lr=0.001783 τ=5.0 | Train: total=0.293362 overlay=0.226930 heatmap=0.012260 shape=0.525815 sym=0.015917 | Valid: total=0.322144 overlay=0.254852 | Best: epoch=68 loss=0.308240 | Time: 439.4s
+[Epoch 224/300] lr=0.001763 τ=5.0 | Train: total=0.292188 overlay=0.225404 heatmap=0.012259 shape=0.531974 sym=0.013281 | Valid: total=0.386689 overlay=0.295669 | Best: epoch=68 loss=0.308240 | Time: 441.4s
+[Epoch 225/300] lr=0.001742 τ=5.0 | Train: total=0.292196 overlay=0.226130 heatmap=0.012255 shape=0.524458 sym=0.013654 | Valid: total=0.589563 overlay=0.450946 | Best: epoch=68 loss=0.308240 | Time: 441.5s
+[Epoch 226/300] lr=0.001720 τ=5.0 | Train: total=0.292186 overlay=0.226110 heatmap=0.012256 shape=0.525191 sym=0.013012 | Valid: total=0.554400 overlay=0.408288 | Best: epoch=68 loss=0.308240 | Time: 440.1s
+[Epoch 227/300] lr=0.001697 τ=5.0 | Train: total=0.292753 overlay=0.225546 heatmap=0.012260 shape=0.536948 sym=0.012526 | Valid: total=0.790282 overlay=0.616879 | Best: epoch=68 loss=0.308240 | Time: 441.7s
+[Epoch 228/300] lr=0.001674 τ=5.0 | Train: total=0.293293 overlay=0.227003 heatmap=0.012255 shape=0.528471 sym=0.011874 | Valid: total=0.659104 overlay=0.496922 | Best: epoch=68 loss=0.308240 | Time: 442.7s
+[Epoch 229/300] lr=0.001650 τ=5.0 | Train: total=0.292575 overlay=0.225689 heatmap=0.012256 shape=0.534402 sym=0.011901 | Valid: total=0.575463 overlay=0.447522 | Best: epoch=68 loss=0.308240 | Time: 439.1s
+[Epoch 230/300] lr=0.001625 τ=5.0 | Train: total=0.293899 overlay=0.227527 heatmap=0.012254 shape=0.528541 sym=0.012635 | Valid: total=0.326268 overlay=0.260677 | Best: epoch=68 loss=0.308240 | Time: 438.6s
+[Epoch 231/300] lr=0.001600 τ=5.0 | Train: total=0.293857 overlay=0.226683 heatmap=0.012254 shape=0.536346 sym=0.012852 | Valid: total=0.322966 overlay=0.255167 | Best: epoch=68 loss=0.308240 | Time: 440.4s
+[Epoch 232/300] lr=0.001574 τ=5.0 | Train: total=0.292337 overlay=0.226232 heatmap=0.012254 shape=0.526201 sym=0.012310 | Valid: total=0.326671 overlay=0.258364 | Best: epoch=68 loss=0.308240 | Time: 442.3s
+[Epoch 233/300] lr=0.001548 τ=5.0 | Train: total=0.291143 overlay=0.224154 heatmap=0.012249 shape=0.535068 sym=0.012328 | Valid: total=0.371927 overlay=0.284728 | Best: epoch=68 loss=0.308240 | Time: 439.3s
+[Epoch 234/300] lr=0.001521 τ=4.9 | Train: total=0.293164 overlay=0.227300 heatmap=0.012250 shape=0.523121 sym=0.013016 | Valid: total=0.322861 overlay=0.257906 | Best: epoch=68 loss=0.308240 | Time: 440.5s
+[Epoch 235/300] lr=0.001493 τ=4.9 | Train: total=0.291379 overlay=0.225719 heatmap=0.012248 shape=0.520815 sym=0.013307 | Valid: total=0.317837 overlay=0.252934 | Best: epoch=68 loss=0.308240 | Time: 441.9s
+[Epoch 236/300] lr=0.001465 τ=4.9 | Train: total=0.292786 overlay=0.226169 heatmap=0.012251 shape=0.531565 sym=0.012098 | Valid: total=0.330297 overlay=0.258767 | Best: epoch=68 loss=0.308240 | Time: 439.4s
+[Epoch 237/300] lr=0.001437 τ=4.9 | Train: total=0.294173 overlay=0.227749 heatmap=0.012252 shape=0.530174 sym=0.011551 | Valid: total=0.397778 overlay=0.301537 | Best: epoch=68 loss=0.308240 | Time: 441.6s
+[Epoch 238/300] lr=0.001408 τ=4.9 | Train: total=0.292599 overlay=0.226839 heatmap=0.012250 shape=0.522744 sym=0.012357 | Valid: total=0.349899 overlay=0.274470 | Best: epoch=68 loss=0.308240 | Time: 438.5s
+[Epoch 239/300] lr=0.001378 τ=4.9 | Train: total=0.292549 overlay=0.225742 heatmap=0.012251 shape=0.532819 sym=0.012730 | Valid: total=0.362255 overlay=0.282038 | Best: epoch=68 loss=0.308240 | Time: 439.2s
+[Epoch 240/300] lr=0.001349 τ=4.9 | Train: total=0.292874 overlay=0.225625 heatmap=0.012251 shape=0.537237 sym=0.012745 | Valid: total=0.452140 overlay=0.354106 | Best: epoch=68 loss=0.308240 | Time: 441.3s
+[Epoch 241/300] lr=0.001319 τ=4.9 | Train: total=0.294068 overlay=0.227505 heatmap=0.012249 shape=0.531452 sym=0.011693 | Valid: total=0.643137 overlay=0.496251 | Best: epoch=68 loss=0.308240 | Time: 438.7s
+[Epoch 242/300] lr=0.001288 τ=4.9 | Train: total=0.293335 overlay=0.226156 heatmap=0.012249 shape=0.538247 sym=0.011050 | Valid: total=0.381168 overlay=0.295484 | Best: epoch=68 loss=0.308240 | Time: 439.3s
+[Epoch 243/300] lr=0.001257 τ=4.9 | Train: total=0.292925 overlay=0.226446 heatmap=0.012248 shape=0.530695 sym=0.011616 | Valid: total=0.606177 overlay=0.467773 | Best: epoch=68 loss=0.308240 | Time: 440.6s
+[Epoch 244/300] lr=0.001226 τ=4.9 | Train: total=0.292490 overlay=0.225393 heatmap=0.012253 shape=0.536968 sym=0.011465 | Valid: total=0.648216 overlay=0.502397 | Best: epoch=68 loss=0.308240 | Time: 438.8s
+[Epoch 245/300] lr=0.001195 τ=4.9 | Train: total=0.294089 overlay=0.225555 heatmap=0.012257 shape=0.537149 sym=0.025619 | Valid: total=0.332809 overlay=0.265944 | Best: epoch=68 loss=0.308240 | Time: 436.9s
+[Epoch 246/300] lr=0.001164 τ=4.9 | Train: total=0.294843 overlay=0.228183 heatmap=0.012256 shape=0.530687 sym=0.013350 | Valid: total=0.347588 overlay=0.270397 | Best: epoch=68 loss=0.308240 | Time: 438.2s
+[Epoch 247/300] lr=0.001132 τ=4.9 | Train: total=0.293705 overlay=0.227591 heatmap=0.012252 shape=0.525884 sym=0.012733 | Valid: total=0.373526 overlay=0.284469 | Best: epoch=68 loss=0.308240 | Time: 440.3s
+[Epoch 248/300] lr=0.001101 τ=4.9 | Train: total=0.293661 overlay=0.227204 heatmap=0.012251 shape=0.528972 sym=0.013098 | Valid: total=0.333162 overlay=0.258997 | Best: epoch=68 loss=0.308240 | Time: 439.7s
+[Epoch 249/300] lr=0.001069 τ=4.9 | Train: total=0.293829 overlay=0.226550 heatmap=0.012254 shape=0.537077 sym=0.013177 | Valid: total=0.396410 overlay=0.296887 | Best: epoch=68 loss=0.308240 | Time: 441.6s
+[Epoch 250/300] lr=0.001037 τ=4.9 | Train: total=0.296632 overlay=0.229872 heatmap=0.012253 shape=0.531929 sym=0.013144 | Valid: total=0.417912 overlay=0.311384 | Best: epoch=68 loss=0.308240 | Time: 437.5s
+[Epoch 251/300] lr=0.001005 τ=4.9 | Train: total=0.294656 overlay=0.228790 heatmap=0.012252 shape=0.523417 sym=0.012725 | Valid: total=0.340922 overlay=0.266283 | Best: epoch=68 loss=0.308240 | Time: 445.2s
+[Epoch 252/300] lr=0.000973 τ=4.9 | Train: total=0.291756 overlay=0.225182 heatmap=0.012254 shape=0.529867 sym=0.013335 | Valid: total=0.355511 overlay=0.274861 | Best: epoch=68 loss=0.308240 | Time: 441.3s
+[Epoch 253/300] lr=0.000941 τ=4.9 | Train: total=0.292620 overlay=0.225910 heatmap=0.012250 shape=0.532039 sym=0.012551 | Valid: total=0.478942 overlay=0.350493 | Best: epoch=68 loss=0.308240 | Time: 438.8s
+[Epoch 254/300] lr=0.000909 τ=4.9 | Train: total=0.293234 overlay=0.227276 heatmap=0.012254 shape=0.524758 sym=0.012288 | Valid: total=0.494741 overlay=0.361097 | Best: epoch=68 loss=0.308240 | Time: 439.1s
+[Epoch 255/300] lr=0.000878 τ=4.8 | Train: total=0.293131 overlay=0.227026 heatmap=0.012252 shape=0.527544 sym=0.010980 | Valid: total=0.448076 overlay=0.334348 | Best: epoch=68 loss=0.308240 | Time: 437.4s
+[Epoch 256/300] lr=0.000846 τ=4.8 | Train: total=0.291223 overlay=0.225335 heatmap=0.012250 shape=0.524967 sym=0.011408 | Valid: total=0.454754 overlay=0.336332 | Best: epoch=68 loss=0.308240 | Time: 440.6s
+[Epoch 257/300] lr=0.000815 τ=4.8 | Train: total=0.293394 overlay=0.227835 heatmap=0.012248 shape=0.520757 sym=0.012357 | Valid: total=0.420053 overlay=0.311237 | Best: epoch=68 loss=0.308240 | Time: 439.0s
+[Epoch 258/300] lr=0.000784 τ=4.8 | Train: total=0.294767 overlay=0.228918 heatmap=0.012248 shape=0.524579 sym=0.011441 | Valid: total=0.438440 overlay=0.323605 | Best: epoch=68 loss=0.308240 | Time: 438.1s
+[Epoch 259/300] lr=0.000753 τ=4.8 | Train: total=0.292894 overlay=0.227135 heatmap=0.012248 shape=0.522543 sym=0.012561 | Valid: total=0.388347 overlay=0.291336 | Best: epoch=68 loss=0.308240 | Time: 439.3s
+[Epoch 260/300] lr=0.000722 τ=4.8 | Train: total=0.291567 overlay=0.224863 heatmap=0.012250 shape=0.533209 sym=0.011333 | Valid: total=0.493852 overlay=0.359959 | Best: epoch=68 loss=0.308240 | Time: 425.9s

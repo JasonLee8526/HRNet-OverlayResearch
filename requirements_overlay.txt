@@ -1,0 +1,12 @@
+# ==============================================================================
+# requirements_overlay.txt
+# 套刻标记HRNet偏差测量工程的Python依赖包
+# 安装方式：pip install -r requirements_overlay.txt
+# ==============================================================================
+
+torch>=1.13.0
+torchvision>=0.14.0
+numpy>=1.21.0
+opencv-python>=4.5.0
+matplotlib>=3.5.0
+yacs>=0.1.8
