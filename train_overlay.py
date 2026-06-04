@@ -207,7 +207,7 @@ def train(args):
     if os.path.exists(ckpt_path) and args.resume:
         print(f"\n[恢复] 从 {ckpt_path} 加载checkpoint...")
         checkpoint = torch.load(ckpt_path, map_location=device)
-        model.load_state_dict(checkpoint['model'])
+        model.load_state_dict(checkpoint['model'],strict=True)
         optimizer.load_state_dict(checkpoint['optimizer'])
         start_epoch = checkpoint['epoch'] + 1
         best_valid_loss = checkpoint.get('best_valid_loss', float('inf'))
@@ -265,9 +265,12 @@ def train(args):
         f"  偏移范围:     +/-{args.max_shift} px\n"
         f"{'─'*80}\n"
         f"  [课程学习 — 3阶段退化参数]\n"
-        f"  阶段1(1-100):   PSF≤0.8  blur_y≤1.2  defocus≤0.8  noise≤8   rot±1.0°\n"
-        f"  阶段2(101-200): PSF≤1.2  blur_y≤2.5  defocus≤1.8  noise≤12  rot±1.5°\n"
-        f"  阶段3(201-300): PSF≤1.5  blur_y≤3.5  defocus≤2.5  noise≤15  rot±2.0°\n"
+        # f"  阶段1(1-100):   PSF≤0.8  blur_y≤1.2  defocus≤0.8  noise≤8   rot±1.0°\n"
+        # f"  阶段2(101-200): PSF≤1.2  blur_y≤2.5  defocus≤1.8  noise≤12  rot±1.5°\n"
+        # f"  阶段3(201-300): PSF≤1.5  blur_y≤3.5  defocus≤2.5  noise≤15  rot±2.0°\n"
+        f"  阶段1(1-100):   PSF≤0.8  blur_y≤0.8  defocus≤0.5  noise≤3   rot±3.0°\n"
+        f"  阶段2(101-150): PSF≤1.2  blur_y≤1.5  defocus≤1.0  noise≤10  rot±5.0°\n"
+        f"  阶段3(151-200): PSF≤1.5  blur_y≤2.5  defocus≤1.5  noise≤15  rot±5.0°\n"
         f"  验证集固定:     第2阶段参数（跨阶段可比）\n"
         f"{'─'*80}\n"
         f"  [退化复杂度分布（训练集）]\n"
@@ -282,7 +285,7 @@ def train(args):
         f"    阶段1: warmup 3轮→0.01  → cosine → 0.0001\n"
         f"    阶段2: warmup 2轮→0.005 → cosine → 0.0001\n"
         f"    阶段3: warmup 2轮→0.002 → cosine → 0.00001\n"
-        f"  Loss权重:     overlay=1.0, heatmap=1.0, shape=0.1, symmetry=0.1\n"
+        f"  Loss权重:     overlay=1.0, heatmap=3.0, shape=0.1, symmetry=0.1\n"
         f"  DataLoader:   num_workers=8, persistent_workers=True\n"
         f"{'─'*80}\n"
         f"  [模型参数]\n"
@@ -331,9 +334,16 @@ def train(args):
         epoch_start = time.time()
 
         # ----- 课程学习：阶段切换 -----
+        # if epoch <= 100:
+        #     new_stage = 1
+        # elif epoch <= 200:
+        #     new_stage = 2
+        # else:
+        #     new_stage = 3
+
         if epoch <= 100:
             new_stage = 1
-        elif epoch <= 200:
+        elif epoch <= 150:
             new_stage = 2
         else:
             new_stage = 3
@@ -381,11 +391,32 @@ def train(args):
             # 前向传播（V4: 额外返回heatmaps）
             pred_dx, pred_dy, coords_x, coords_y, heatmaps = model(patches, indexX, indexY)
 
+
+            # ===== [诊断] 仅在每个 epoch 的第一个 batch 打印一次 =====
+            if batch_idx == 0 and (epoch == 1 or epoch % 20 == 0):
+                with torch.no_grad():
+                    gt0 = gt_heatmaps[0, 0]
+                    pred0 = torch.sigmoid(heatmaps[0, 0])
+                    gt_argmax = gt0.flatten().argmax().item()
+                    pred_argmax = pred0.flatten().argmax().item()
+                    gt_peaks_batch = []
+                    for s_idx in range(min(4, gt_heatmaps.shape[0])):
+                        a = gt_heatmaps[s_idx, 0].flatten().argmax().item()
+                        gt_peaks_batch.append((a % 32, a // 32))
+                    print(f"\n  [诊断 Epoch {epoch}]")
+                    print(f"    GT: range=[{gt0.min():.3f},{gt0.max():.3f}] "
+                          f"sum={gt0.sum():.2f} argmax=({gt_argmax%32},{gt_argmax//32})")
+                    print(f"    Pred(sigmoid): range=[{pred0.min():.3f},{pred0.max():.3f}] "
+                          f"sum={pred0.sum():.2f} argmax=({pred_argmax%32},{pred_argmax//32})")
+                    print(f"    GT 前4样本峰值: {gt_peaks_batch}")
+                    print(f"    Heatmap MSE: {F.mse_loss(pred0, gt0).item():.4f}\n")
+            # ===== [诊断结束] =====
+
             # 计算损失（V4: 新增heatmap_loss）
             total_loss, overlay_loss, heatmap_loss, shape_loss, sym_loss = compute_total_loss(
                 pred_dx, pred_dy, true_dx, true_dy, coords_x, coords_y,
                 heatmaps, gt_heatmaps,
-                w_overlay=1.0, w_heatmap=0.0, w_shape=0.1, w_symmetry=0.1,
+                w_overlay=1.0, w_heatmap=1.0, w_shape=0.1, w_symmetry=0.1,
             )
 
             # 反向传播
@@ -480,6 +511,7 @@ def train(args):
 
         # 获取当前温度值（V4）
         current_temperature = (F.softplus(model.softmax_temperature) + 1.0).item()
+        # current_temperature = model.softmax_temperature
 
         # 打印epoch总结（控制台 + 简要日志）
         summary = (
@@ -585,7 +617,7 @@ def evaluate(args, experiment_dir=None):
     print(f"[模型] 加载最佳模型: {best_path}")
     backbone = hrnet8(pretrained=False)
     model = OverlayHRNet(backbone)
-    model.load_state_dict(torch.load(best_path, map_location=device))
+    model.load_state_dict(torch.load(best_path, map_location=device), strict=True)
     model.to(device)
     model.eval()
     model.backbone.__setattr__("Istrain", False)
@@ -755,7 +787,7 @@ def visualize(args):
 
     backbone = hrnet8(pretrained=False)
     model = OverlayHRNet(backbone)
-    model.load_state_dict(torch.load(best_path, map_location=device))
+    model.load_state_dict(torch.load(best_path, map_location=device), strict=True)
     model.to(device)
     model.eval()
     model.backbone.__setattr__("Istrain", False)
@@ -882,7 +914,7 @@ def main():
                         help='输出目录（模型、日志、可视化）')
 
     # 训练参数
-    parser.add_argument('--epochs', type=int, default=300,
+    parser.add_argument('--epochs', type=int, default=200,
                         help='训练总轮数')
     parser.add_argument('--batch_size', type=int, default=16,
                         help='批大小（16适合RTX 4060 8GB）')
@@ -892,9 +924,9 @@ def main():
                         help='是否从checkpoint恢复训练')
 
     # 数据集参数
-    parser.add_argument('--train_samples', type=int, default=15000,
+    parser.add_argument('--train_samples', type=int, default=12000,
                         help='训练样本数')
-    parser.add_argument('--valid_samples', type=int, default=3000,
+    parser.add_argument('--valid_samples', type=int, default=1000,
                         help='验证样本数')
     parser.add_argument('--image_size', type=int, default=128,
                         help='仿真图像边长')

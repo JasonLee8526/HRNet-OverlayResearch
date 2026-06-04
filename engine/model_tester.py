@@ -12,6 +12,7 @@ import os
 import time
 import json
 import numpy as np
+import cv2
 
 # torch相关导入放在try中，因为测试环境可能没有安装
 _TORCH_AVAILABLE = False
@@ -61,7 +62,10 @@ class ModelTester:
         self.device = None
         self.model_path = None
         self.model_info = {}
+        self.outer_half = 40
+        self.inner_half = 20
         self.patch_size = 32
+        self.use_lrsf = True  # True时用LRSF坐标重新计算偏差
 
     def is_torch_available(self):
         return _TORCH_AVAILABLE
@@ -104,10 +108,21 @@ class ModelTester:
             self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
 
             backbone = hrnet8(pretrained=False)
-            self.model = OverlayHRNet(backbone)
-            self.model.load_state_dict(
-                torch.load(pth_path, map_location=self.device)
-            )
+            self.model = OverlayHRNet(backbone, return_lrsf=True)
+
+            state_dict = torch.load(pth_path, map_location=self.device)
+
+            # ── 兼容旧版模型（softmax_temperature 为 float，未保存进 state_dict）──
+            # 旧版：self.softmax_temperature = 10.0（普通属性，不在 state_dict）
+            # 新版：self.softmax_temperature = nn.Parameter(...)（在 state_dict）
+            # 若 checkpoint 缺少该键，注入默认值 tensor(10.0) 再以 strict=True 加载，
+            # 其余所有键仍走严格校验，不会掩盖真正的结构不兼容问题。
+            compat_note = ""
+            if "softmax_temperature" not in state_dict:
+                state_dict["softmax_temperature"] = torch.tensor(10.0)
+                compat_note = " [旧版模型，温度参数已自动补全为10.0]"
+
+            self.model.load_state_dict(state_dict, strict=True)
             self.model.to(self.device)
             self.model.eval()
             # 关闭DropBlock
@@ -121,33 +136,60 @@ class ModelTester:
                 "params": total_params,
                 "device": str(self.device),
                 "load_time": time.strftime('%Y-%m-%d %H:%M:%S'),
+                "compat_note": compat_note.strip(),
             }
 
-            return True, f"模型加载成功 | 参数量: {total_params:,} | 设备: {self.device}"
+            return True, f"模型加载成功 | 参数量: {total_params:,} | 设备: {self.device}{compat_note}"
 
         except Exception as e:
             return False, f"模型加载失败: {str(e)}"
 
+    
     def _extract_patches(self, image, corners):
         """
-        从图像中裁剪以每个角点为中心的32×32 Patch。
-        复用OverlayDataset._extract_patches()的核心逻辑。
+        从图像中裁剪固定位置的32×32 Patch。
+        [修正] 与训练侧 OverlayDataset._extract_patches 保持完全一致——
+        使用理想无偏移时的固定 patch 位置，而不是跟随当前 cx/cy。
         """
         ps = self.patch_size
         h, w = image.shape[:2]
         num_points = len(corners)
 
+        # 基于理想无偏移角点位置预计算固定 patch 位置
+        # 与 OverlayDataset.__init__ 中的 fixed_patch_positions 完全一致
+        image_size = h  # 假设是正方形图像
+        center = image_size / 2.0
+        outer_half = self.outer_half if hasattr(self, 'outer_half') else 40
+        inner_half = self.inner_half if hasattr(self, 'inner_half') else 20
+        corners_ideal = [
+            (center - outer_half, center - outer_half),  # 外框左上
+            (center + outer_half, center - outer_half),  # 外框右上
+            (center + outer_half, center + outer_half),  # 外框右下
+            (center - outer_half, center + outer_half),  # 外框左下
+            (center - inner_half, center - inner_half),  # 内框左上
+            (center + inner_half, center - inner_half),  # 内框右上
+            (center + inner_half, center + inner_half),  # 内框右下
+            (center - inner_half, center + inner_half),  # 内框左下
+        ]
+        fixed_positions = [
+            (int(cx - ps / 2), int(cy - ps / 2)) for cx, cy in corners_ideal
+        ]
+
         patches = np.zeros((num_points, 3, ps, ps), dtype=np.float32)
         indexX = np.zeros((ps, num_points), dtype=np.float32)
         indexY = np.zeros((num_points, ps), dtype=np.float32)
 
-        for i, (cx, cy) in enumerate(corners):
-            tl_x = int(round(cx - ps / 2.0))
-            tl_y = int(round(cy - ps / 2.0))
+        for i in range(num_points):
+            # [修正] 使用固定 patch 位置，不再依赖 corners 中的 cx/cy
+            tl_x, tl_y = fixed_positions[i]
             tl_x = max(0, min(tl_x, w - ps))
             tl_y = max(0, min(tl_y, h - ps))
 
             patch_gray = image[tl_y:tl_y + ps, tl_x:tl_x + ps].astype(np.float32)
+            # 与训练侧 OverlayDataset._extract_patches 保持一致：轻度高斯模糊预去噪
+            patch_gray = cv2.GaussianBlur(
+                patch_gray.astype(np.uint8), (3, 3), 0
+            ).astype(np.float32)
             patch_norm = (patch_gray / 255.0 - 0.5) / 0.5
             patches[i, 0] = patch_norm
             patches[i, 1] = patch_norm
@@ -157,6 +199,7 @@ class ModelTester:
             indexY[i, :] = np.arange(tl_y, tl_y + ps, dtype=np.float32)
 
         return patches, indexX, indexY
+
 
     def test_single(self, image, outer_corners, inner_corners,
                     true_dx=None, true_dy=None):
@@ -194,9 +237,25 @@ class ModelTester:
                 indexX_t = torch.from_numpy(indexX).unsqueeze(0).to(self.device)
                 indexY_t = torch.from_numpy(indexY).unsqueeze(0).to(self.device)
 
-                pred_dx, pred_dy, coords_x, coords_y, _ = self.model(
-                    patches_t, indexX_t, indexY_t
-                )
+                outputs = self.model(patches_t, indexX_t, indexY_t)
+
+                if len(outputs) == 7:
+                    pred_dx, pred_dy, coords_x, coords_y, _, \
+                        coords_x_lrsf, coords_y_lrsf = outputs
+                else:
+                    pred_dx, pred_dy, coords_x, coords_y, _ = outputs
+                    coords_x_lrsf = coords_y_lrsf = None
+
+                # 若启用LRSF，用LRSF坐标重新计算套刻偏差
+                if self.use_lrsf and coords_x_lrsf is not None:
+                    outer_x_c = coords_x_lrsf[:, 0:4, :].mean(dim=1)
+                    outer_y_c = coords_y_lrsf[:, 0:4, :].mean(dim=1)
+                    inner_x_c = coords_x_lrsf[:, 4:8, :].mean(dim=1)
+                    inner_y_c = coords_y_lrsf[:, 4:8, :].mean(dim=1)
+                    pred_dx = inner_x_c - outer_x_c
+                    pred_dy = inner_y_c - outer_y_c
+                    coords_x = coords_x_lrsf
+                    coords_y = coords_y_lrsf
         except RuntimeError as e:
             # 典型错误：RuntimeError: Numpy is not available
             # （用户在推理阶段才首次触发from_numpy时抛出）
