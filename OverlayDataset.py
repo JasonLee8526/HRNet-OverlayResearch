@@ -31,63 +31,126 @@ from engine.degradation import generate_overlay_image_with_degradation
 # 课程学习：3阶段参数范围定义（与V3完全一致）
 # ==============================================================================
 
+# STAGE_1_RANGES = {
+#     'rotation_range': (-1.0, 1.0),
+#     'base_psf_sigma': (0.1, 0.8),
+#     'bg_gray': (150, 240),
+#     'outer_contrast': (40, 160),
+#     'inner_contrast': (0, 80),
+#     'outer_defocus_sigma': (0.0, 0.5),
+#     'inner_defocus_sigma': (0.0, 0.8),
+#     'defocus_gradient_strength': (0.0, 0.8),
+#     'blur_sigma_x': (0.1, 0.8),
+#     'blur_sigma_y': (0.1, 1.2),
+#     'blur_theta': (-180.0, 180.0),
+#     'blur_gradient_strength': (0.0, 0.8),
+#     'vignette_strength': (0.01, 0.2),
+#     'vignette_center_x': (-0.5, 0.5),
+#     'vignette_center_y': (-0.5, 0.5),
+#     'photon_gain': (0.5, 2.0),
+#     'read_noise_std': (0.0, 8.0),
+# }
+
+# STAGE_2_RANGES = {
+#     'rotation_range': (-1.5, 1.5),
+#     'base_psf_sigma': (0.1, 1.2),
+#     'bg_gray': (130, 250),
+#     'outer_contrast': (30, 180),
+#     'inner_contrast': (0, 100),
+#     'outer_defocus_sigma': (0.0, 0.8),
+#     'inner_defocus_sigma': (0.0, 1.8),
+#     'defocus_gradient_strength': (0.0, 1.2),
+#     'blur_sigma_x': (0.1, 1.5),
+#     'blur_sigma_y': (0.1, 2.5),
+#     'blur_theta': (-180.0, 180.0),
+#     'blur_gradient_strength': (0.0, 1.2),
+#     'vignette_strength': (0.01, 0.35),
+#     'vignette_center_x': (-0.6, 0.6),
+#     'vignette_center_y': (-0.6, 0.6),
+#     'photon_gain': (0.3, 2.5),
+#     'read_noise_std': (0.0, 12.0),
+# }
+
+# STAGE_3_RANGES = {
+#     'rotation_range': (-2.0, 2.0),
+#     'base_psf_sigma': (0.1, 1.5),
+#     'bg_gray': (120, 255),
+#     'outer_contrast': (25, 200),
+#     'inner_contrast': (0, 120),
+#     'outer_defocus_sigma': (0.0, 1.0),
+#     'inner_defocus_sigma': (0.0, 2.5),
+#     'defocus_gradient_strength': (0.0, 1.5),
+#     'blur_sigma_x': (0.1, 2.0),
+#     'blur_sigma_y': (0.1, 3.5),
+#     'blur_theta': (-180.0, 180.0),
+#     'blur_gradient_strength': (0.0, 1.5),
+#     'vignette_strength': (0.01, 0.45),
+#     'vignette_center_x': (-0.7, 0.7),
+#     'vignette_center_y': (-0.7, 0.7),
+#     'photon_gain': (0.2, 3.0),
+#     'read_noise_std': (0.0, 15.0),
+# }
+
+# 阶段1（epoch 1-100）：低噪声基线训练
 STAGE_1_RANGES = {
-    'rotation_range': (-1.0, 1.0),
-    'base_psf_sigma': (0.1, 0.8),
-    'bg_gray': (150, 240),
-    'outer_contrast': (40, 160),
-    'inner_contrast': (0, 80),
-    'outer_defocus_sigma': (0.0, 0.5),
-    'inner_defocus_sigma': (0.0, 0.8),
-    'defocus_gradient_strength': (0.0, 0.8),
-    'blur_sigma_x': (0.1, 0.8),
-    'blur_sigma_y': (0.1, 1.2),
+    'rotation_range': (-3.0, 3.0),
+    'base_psf_sigma': (0.3, 0.8),
+    'bg_gray': (170, 220),
+    'outer_contrast': (60, 120),
+    'inner_contrast': (0, 40),
+    'outer_defocus_sigma': (0.0, 0.3),
+    'inner_defocus_sigma': (0.0, 0.5),
+    'defocus_gradient_strength': (0.0, 0.3),
+    'blur_sigma_x': (0.1, 0.5),
+    'blur_sigma_y': (0.1, 0.8),
     'blur_theta': (-180.0, 180.0),
-    'blur_gradient_strength': (0.0, 0.8),
-    'vignette_strength': (0.01, 0.2),
-    'vignette_center_x': (-0.5, 0.5),
-    'vignette_center_y': (-0.5, 0.5),
-    'photon_gain': (0.5, 2.0),
-    'read_noise_std': (0.0, 8.0),
+    'blur_gradient_strength': (0.0, 0.3),
+    'vignette_strength': (0.01, 0.1),
+    'vignette_center_x': (-0.3, 0.3),
+    'vignette_center_y': (-0.3, 0.3),
+    'photon_gain': (0.8, 1.5),
+    'read_noise_std': (0.0, 3.0),
 }
 
+# 阶段2（epoch 101-150）：引入中等噪声
 STAGE_2_RANGES = {
-    'rotation_range': (-1.5, 1.5),
-    'base_psf_sigma': (0.1, 1.2),
-    'bg_gray': (130, 250),
-    'outer_contrast': (30, 180),
-    'inner_contrast': (0, 100),
+    'rotation_range': (-5.0, 5.0),
+    'base_psf_sigma': (0.3, 1.2),
+    'bg_gray': (150, 230),
+    'outer_contrast': (40, 140),
+    'inner_contrast': (0, 60),
+    'outer_defocus_sigma': (0.0, 0.5),
+    'inner_defocus_sigma': (0.0, 1.0),
+    'defocus_gradient_strength': (0.0, 0.5),
+    'blur_sigma_x': (0.1, 1.0),
+    'blur_sigma_y': (0.1, 1.5),
+    'blur_theta': (-180.0, 180.0),
+    'blur_gradient_strength': (0.0, 0.5),
+    'vignette_strength': (0.01, 0.2),
+    'vignette_center_x': (-0.4, 0.4),
+    'vignette_center_y': (-0.4, 0.4),
+    'photon_gain': (0.5, 2.0),
+    'read_noise_std': (0.0, 10.0),
+}
+
+# 阶段3（epoch 151-200）：引入较强噪声
+STAGE_3_RANGES = {
+    'rotation_range': (-5.0, 5.0),
+    'base_psf_sigma': (0.3, 1.5),
+    'bg_gray': (130, 240),
+    'outer_contrast': (30, 160),
+    'inner_contrast': (0, 80),
     'outer_defocus_sigma': (0.0, 0.8),
-    'inner_defocus_sigma': (0.0, 1.8),
-    'defocus_gradient_strength': (0.0, 1.2),
+    'inner_defocus_sigma': (0.0, 1.5),
+    'defocus_gradient_strength': (0.0, 0.8),
     'blur_sigma_x': (0.1, 1.5),
     'blur_sigma_y': (0.1, 2.5),
     'blur_theta': (-180.0, 180.0),
-    'blur_gradient_strength': (0.0, 1.2),
-    'vignette_strength': (0.01, 0.35),
-    'vignette_center_x': (-0.6, 0.6),
-    'vignette_center_y': (-0.6, 0.6),
+    'blur_gradient_strength': (0.0, 0.8),
+    'vignette_strength': (0.01, 0.3),
+    'vignette_center_x': (-0.5, 0.5),
+    'vignette_center_y': (-0.5, 0.5),
     'photon_gain': (0.3, 2.5),
-    'read_noise_std': (0.0, 12.0),
-}
-
-STAGE_3_RANGES = {
-    'rotation_range': (-2.0, 2.0),
-    'base_psf_sigma': (0.1, 1.5),
-    'bg_gray': (120, 255),
-    'outer_contrast': (25, 200),
-    'inner_contrast': (0, 120),
-    'outer_defocus_sigma': (0.0, 1.0),
-    'inner_defocus_sigma': (0.0, 2.5),
-    'defocus_gradient_strength': (0.0, 1.5),
-    'blur_sigma_x': (0.1, 2.0),
-    'blur_sigma_y': (0.1, 3.5),
-    'blur_theta': (-180.0, 180.0),
-    'blur_gradient_strength': (0.0, 1.5),
-    'vignette_strength': (0.01, 0.45),
-    'vignette_center_x': (-0.7, 0.7),
-    'vignette_center_y': (-0.7, 0.7),
-    'photon_gain': (0.2, 3.0),
     'read_noise_std': (0.0, 15.0),
 }
 
@@ -376,6 +439,11 @@ class OverlayDataset(Dataset):
             tl_x, tl_y = self.fixed_patch_positions[i]
 
             patch_gray = image[tl_y:tl_y + ps, tl_x:tl_x + ps].astype(np.float32)
+            # 双边滤波去噪（保边缘去高频噪声）
+            # patch_gray = cv2.bilateralFilter(patch_gray.astype(np.uint8), 5, 50, 50).astype(np.float32)
+            patch_gray = cv2.GaussianBlur(
+                patch_gray.astype(np.uint8), (3, 3), 0
+            ).astype(np.float32)
             patch_norm = (patch_gray / 255.0 - 0.5) / 0.5
             patches[i, 0] = patch_norm
             patches[i, 1] = patch_norm

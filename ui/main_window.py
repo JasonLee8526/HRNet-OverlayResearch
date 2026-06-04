@@ -1449,12 +1449,21 @@ class MainWindow(QMainWindow):
         self.test_status.setText(f"测试中: {current}/{total}")
 
     def _on_test_finished(self, results, summary):
+        # 线程已完成，安全释放（deleteLater 推迟到下一次事件循环，避免析构时死锁）
+        if self.test_thread is not None:
+            self.test_thread.deleteLater()
+            self.test_thread = None
+
         self.test_progress.setVisible(False)
         self.btn_test_batch.setEnabled(True)
 
         threshold = self.error_threshold_spin.value()
 
         # 填充结果表格
+        # 先重置为0行再设置目标行数：确保旧 QTableWidgetItem 被 Qt 统一析构，
+        # 避免第二次测试时逐格替换引发大量析构+重绘导致主线程卡死
+        self.result_table.setUpdatesEnabled(False)
+        self.result_table.setRowCount(0)
         self.result_table.setRowCount(len(results))
         exceed_count = 0
         valid_count = 0
@@ -1511,12 +1520,16 @@ class MainWindow(QMainWindow):
             f"通过率: {pass_rate:.2f}%"
         )
         self.stats_label.setVisible(True)
+        self.result_table.setUpdatesEnabled(True)
 
         self.last_test_results = results
         self.last_test_summary = summary
         self.btn_export_log.setEnabled(True)
 
     def _on_test_error(self, msg):
+        if self.test_thread is not None:
+            self.test_thread.deleteLater()
+            self.test_thread = None
         self.test_progress.setVisible(False)
         self.btn_test_batch.setEnabled(True)
         self.test_status.setText(f"测试出错: {msg}")
@@ -1667,6 +1680,11 @@ class MainWindow(QMainWindow):
         self.test_status.setText(f"参数表测试中: {current}/{total}")
 
     def _on_csv_test_finished(self, results, summary):
+        # 线程已完成，安全释放
+        if self.csv_test_thread is not None:
+            self.csv_test_thread.deleteLater()
+            self.csv_test_thread = None
+
         self.test_progress.setVisible(False)
         self.btn_test_csv.setEnabled(True)
         self.btn_test_batch.setEnabled(True)
@@ -1674,6 +1692,8 @@ class MainWindow(QMainWindow):
         threshold = self.error_threshold_spin.value()
 
         # 填充结果表格（复用已有的表格UI）
+        self.result_table.setUpdatesEnabled(False)
+        self.result_table.setRowCount(0)
         self.result_table.setRowCount(len(results))
         exceed_count = 0
         valid_count = 0
@@ -1735,12 +1755,16 @@ class MainWindow(QMainWindow):
             f"通过率: {pass_rate:.2f}%"
         )
         self.stats_label.setVisible(True)
+        self.result_table.setUpdatesEnabled(True)
 
         self.last_test_results = results
         self.last_test_summary = summary
         self.btn_export_log.setEnabled(True)
 
     def _on_csv_test_error(self, msg):
+        if self.csv_test_thread is not None:
+            self.csv_test_thread.deleteLater()
+            self.csv_test_thread = None
         self.test_progress.setVisible(False)
         self.btn_test_csv.setEnabled(True)
         self.btn_test_batch.setEnabled(True)
