@@ -160,6 +160,20 @@ CURRICULUM_STAGES = {
     3: STAGE_3_RANGES,
 }
 
+# 训练集最大参数范围（基于 STAGE_3_RANGES 上界），用于超范围警告
+TRAINING_MAX_RANGES = {
+    'read_noise_std':      15.0,
+    'blur_sigma_x':         1.5,
+    'blur_sigma_y':         2.5,
+    'inner_defocus_sigma':  1.5,
+    'outer_defocus_sigma':  0.8,
+    'rotation_deg':         5.0,
+    'base_psf_sigma':       1.5,
+    'photon_gain_min':      0.3,
+    'photon_gain_max':      2.5,
+    'vignette_strength':    0.3,
+}
+
 OPTIONAL_DEGRADATIONS = [
     ('enable_layer_contrast', ['bg_gray', 'outer_contrast', 'inner_contrast']),
     ('enable_layer_defocus', ['outer_defocus_sigma', 'inner_defocus_sigma',
