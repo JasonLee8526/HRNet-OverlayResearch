@@ -65,7 +65,9 @@ class ModelTester:
         self.outer_half = 40
         self.inner_half = 20
         self.patch_size = 32
-        self.use_lrsf = True  # True时用LRSF坐标重新计算偏差
+        self.use_lrsf = False  # True时用LRSF坐标重新计算偏差
+        self.enable_viz_output = False  # 是否开启可视化输出（保存磁盘）
+        self.viz_output_dir = None     # 可视化输出根目录
 
     def is_torch_available(self):
         return _TORCH_AVAILABLE
@@ -112,22 +114,29 @@ class ModelTester:
 
             state_dict = torch.load(pth_path, map_location=self.device)
 
-            # ── 兼容旧版模型（softmax_temperature 为 float，未保存进 state_dict）──
-            # 旧版：self.softmax_temperature = 10.0（普通属性，不在 state_dict）
-            # 新版：self.softmax_temperature = nn.Parameter(...)（在 state_dict）
-            # 若 checkpoint 缺少该键，注入默认值 tensor(10.0) 再以 strict=True 加载，
-            # 其余所有键仍走严格校验，不会掩盖真正的结构不兼容问题。
             compat_note = ""
+
+            # ── 兼容旧版模型（softmax_temperature 为 float，未保存进 state_dict）──
             if "softmax_temperature" not in state_dict:
                 state_dict["softmax_temperature"] = torch.tensor(10.0)
-                compat_note = " [旧版模型，温度参数已自动补全为10.0]"
+                compat_note += " [旧版模型，温度参数已自动补全为10.0]"
 
-            self.model.load_state_dict(state_dict, strict=True)
+            # ── 兼容无NAAM的旧模型（checkpoint中不含 'naam.' 开头的键）──
+            has_naam_in_ckpt = any(k.startswith('naam.') for k in state_dict.keys())
+            if not has_naam_in_ckpt:
+                self.model.has_naam = False
+                self.model.load_state_dict(state_dict, strict=False)
+                compat_note += " [旧版模型，不含NAAM]"
+            else:
+                self.model.has_naam = True
+                self.model.load_state_dict(state_dict, strict=True)
+
             self.model.to(self.device)
             self.model.eval()
             # 关闭DropBlock
             self.model.backbone.__setattr__("Istrain", False)
 
+            naam_status = "含NAAM" if self.model.has_naam else "无NAAM"
             # 统计参数量
             total_params = sum(p.numel() for p in self.model.parameters())
             self.model_path = pth_path
@@ -137,9 +146,11 @@ class ModelTester:
                 "device": str(self.device),
                 "load_time": time.strftime('%Y-%m-%d %H:%M:%S'),
                 "compat_note": compat_note.strip(),
+                "has_naam": self.model.has_naam,
             }
 
-            return True, f"模型加载成功 | 参数量: {total_params:,} | 设备: {self.device}{compat_note}"
+            return True, (f"模型加载成功 | {naam_status} | 参数量: {total_params:,} "
+                          f"| 设备: {self.device}{compat_note}")
 
         except Exception as e:
             return False, f"模型加载失败: {str(e)}"
@@ -231,7 +242,12 @@ class ModelTester:
         patches, indexX, indexY = self._extract_patches(image, all_corners)
 
         # 转为tensor并推理
+        viz_data = None
+        heatmaps_out = None
         try:
+            if self.enable_viz_output and hasattr(self.model, 'return_viz'):
+                self.model.return_viz = True
+
             with torch.no_grad():
                 patches_t = torch.from_numpy(patches).unsqueeze(0).to(self.device)
                 indexX_t = torch.from_numpy(indexX).unsqueeze(0).to(self.device)
@@ -239,11 +255,18 @@ class ModelTester:
 
                 outputs = self.model(patches_t, indexX_t, indexY_t)
 
-                if len(outputs) == 7:
-                    pred_dx, pred_dy, coords_x, coords_y, _, \
-                        coords_x_lrsf, coords_y_lrsf = outputs
+                # 解析输出：return_viz=True 时 viz_data 始终是最后一个元素
+                if getattr(self.model, 'return_viz', False):
+                    viz_data = outputs[-1]
+                    main_outputs = outputs[:-1]
                 else:
-                    pred_dx, pred_dy, coords_x, coords_y, _ = outputs
+                    main_outputs = outputs
+
+                if len(main_outputs) == 7:  # return_lrsf=True
+                    pred_dx, pred_dy, coords_x, coords_y, heatmaps_out, \
+                        coords_x_lrsf, coords_y_lrsf = main_outputs
+                else:                        # return_lrsf=False
+                    pred_dx, pred_dy, coords_x, coords_y, heatmaps_out = main_outputs
                     coords_x_lrsf = coords_y_lrsf = None
 
                 # 若启用LRSF，用LRSF坐标重新计算套刻偏差
@@ -270,6 +293,9 @@ class ModelTester:
                     f"  解决: pip install \"numpy<2.0\"  或  pip install --upgrade torch"
                 )}
             raise
+        finally:
+            if hasattr(self.model, 'return_viz'):
+                self.model.return_viz = False
 
         pred_dx_val = pred_dx.item()
         pred_dy_val = pred_dy.item()
@@ -295,7 +321,225 @@ class ModelTester:
             pred_corners.append((px, py))
         result["pred_corners"] = pred_corners
 
+        # 存储图像和角点数据（供UI显示，不落盘）
+        result['image'] = image
+        result['outer_corners'] = outer_corners
+        result['inner_corners'] = inner_corners
+        result['patches_input'] = patches  # [8, 3, 32, 32] numpy
+
+        # 轻量热力图供UI直接显示（[8,32,32]，约32KB）
+        if viz_data is not None:
+            result['heatmaps_np'] = viz_data['heatmaps'][0].cpu().numpy()
+            result['viz_data'] = viz_data  # 完整中间结果，供 save_viz_output 使用
+        elif heatmaps_out is not None:
+            result['heatmaps_np'] = heatmaps_out[0].cpu().numpy()
+
         return result
+
+    def save_viz_output(self, result, case_dir):
+        """
+        将单个测试用例的可视化数据保存到 case_dir 目录。
+
+        保存内容：
+          original_image.png, patches_input.png, heatmaps_8patches.png,
+          prediction_overlay.png, result_summary.json
+          含NAAM时额外保存：naam_features_before.png, naam_features_after.png,
+          naam_weights.png, naam_weights.json
+        """
+        try:
+            import matplotlib
+            matplotlib.use('Agg')
+            import matplotlib.pyplot as plt
+            plt.rcParams['font.sans-serif'] = ['SimHei', 'DejaVu Sans']
+            plt.rcParams['axes.unicode_minus'] = False
+        except ImportError:
+            return  # matplotlib未安装，静默跳过
+
+        os.makedirs(case_dir, exist_ok=True)
+        viz = result.get('viz_data')
+        has_naam = viz.get('has_naam', False) if viz else False
+        corner_names = ['外左上', '外右上', '外右下', '外左下',
+                        '内左上', '内右上', '内右下', '内左下']
+
+        image = result.get('image')
+
+        # --- 1. 原始图像 ---
+        if image is not None:
+            cv2.imwrite(os.path.join(case_dir, 'original_image.png'), image)
+
+        # --- 2. 热力图拼接（2行×4列，jet伪彩色）---
+        hm_np = result.get('heatmaps_np')
+        if hm_np is None and viz is not None:
+            hm_np = viz['heatmaps'][0].cpu().numpy()
+        if hm_np is not None:
+            fig, axes = plt.subplots(2, 4, figsize=(12, 6))
+            for i in range(8):
+                ax = axes[i // 4][i % 4]
+                hm_i = hm_np[i]
+                hm_min, hm_max = hm_i.min(), hm_i.max()
+                hm_norm = (hm_i - hm_min) / (hm_max - hm_min + 1e-8)
+                ax.imshow(hm_norm, cmap='jet', interpolation='nearest')
+                ax.set_title(corner_names[i], fontsize=10)
+                ax.axis('off')
+            plt.tight_layout()
+            plt.savefig(os.path.join(case_dir, 'heatmaps_8patches.png'), dpi=150)
+            plt.close()
+
+        # --- 3. 输入Patch拼接（2行×4列，灰度）---
+        patches_np = result.get('patches_input')
+        if patches_np is not None:
+            fig, axes = plt.subplots(2, 4, figsize=(12, 6))
+            for i in range(8):
+                ax = axes[i // 4][i % 4]
+                patch_display = patches_np[i, 0] * 0.5 + 0.5  # 反归一化到 [0,1]
+                ax.imshow(patch_display, cmap='gray', vmin=0, vmax=1,
+                          interpolation='nearest')
+                ax.set_title(corner_names[i], fontsize=10)
+                ax.axis('off')
+            plt.tight_layout()
+            plt.savefig(os.path.join(case_dir, 'patches_input.png'), dpi=150)
+            plt.close()
+
+        # --- 4. 预测角点叠加图（放大4×，含连接线和图例）---
+        if image is not None:
+            SCALE = 4
+            overlay_small = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+            h_s, w_s = overlay_small.shape[:2]
+            overlay = cv2.resize(overlay_small, (w_s * SCALE, h_s * SCALE),
+                                 interpolation=cv2.INTER_NEAREST)
+
+            true_pts = [(float(x), float(y))
+                        for x, y in (list(result.get('outer_corners', []))
+                                     + list(result.get('inner_corners', [])))]
+            pred_pts = [(float(x), float(y))
+                        for x, y in result.get('pred_corners', [])]
+
+            # 每对真实-预测之间画灰色细线
+            for (tx, ty), (px, py) in zip(true_pts, pred_pts):
+                cv2.line(overlay,
+                         (int(round(tx * SCALE)), int(round(ty * SCALE))),
+                         (int(round(px * SCALE)), int(round(py * SCALE))),
+                         (160, 160, 160), 1, cv2.LINE_AA)
+
+            # 真实角点：绿色十字（外框大，内框小）
+            for i, (x, y) in enumerate(true_pts):
+                sz = 14 if i < 4 else 10
+                cv2.drawMarker(overlay,
+                               (int(round(x * SCALE)), int(round(y * SCALE))),
+                               (0, 220, 0), cv2.MARKER_CROSS, sz, 2)
+
+            # 预测角点：外框蓝圆，内框红圆
+            for i, (x, y) in enumerate(pred_pts):
+                color = (255, 80, 0) if i < 4 else (0, 80, 255)  # BGR: 橙/蓝
+                cv2.circle(overlay,
+                           (int(round(x * SCALE)), int(round(y * SCALE))),
+                           5, color, 2)
+
+            # 图例（右下角）
+            lx, ly = overlay.shape[1] - 10, overlay.shape[0] - 10
+            legend_items = [
+                ((0, 220, 0),   cv2.MARKER_CROSS, "真实角点"),
+                ((255, 80, 0),  None,              "预测-外框"),
+                ((0, 80, 255),  None,              "预测-内框"),
+            ]
+            for j, (col, mk, txt) in enumerate(legend_items):
+                y_leg = ly - j * 22
+                if mk is not None:
+                    cv2.drawMarker(overlay, (lx - 80, y_leg), col, mk, 12, 2)
+                else:
+                    cv2.circle(overlay, (lx - 80, y_leg), 5, col, 2)
+                cv2.putText(overlay, txt, (lx - 68, y_leg + 5),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.45, col, 1, cv2.LINE_AA)
+
+            cv2.imwrite(os.path.join(case_dir, 'prediction_overlay.png'), overlay)
+
+        # --- 5. NAAM相关（仅含NAAM的模型）---
+        if has_naam and viz is not None:
+            feat_before = viz.get('features_before_naam')
+            feat_after = viz.get('features_after_naam')
+            if feat_before is not None:
+                self._save_feature_grid(
+                    feat_before.cpu().numpy(), case_dir,
+                    'naam_features_before.png', '特征图 (NAAM前)'
+                )
+            if feat_after is not None:
+                self._save_feature_grid(
+                    feat_after.cpu().numpy(), case_dir,
+                    'naam_features_after.png', '特征图 (NAAM后)'
+                )
+            naam_w = viz.get('naam_weights')
+            if naam_w is not None:
+                weights = naam_w[0].cpu().numpy()  # [C]，取第一个patch
+                fig, ax = plt.subplots(figsize=(14, 4))
+                colors = ['#2196F3' if w > 0.5 else '#F44336' for w in weights]
+                ax.bar(range(len(weights)), weights, color=colors, width=0.8)
+                ax.set_xlabel('通道索引')
+                ax.set_ylabel('注意力权重')
+                ax.set_title('NAAM 通道注意力权重 (蓝>0.5=保留, 红<0.5=抑制)')
+                ax.set_xlim(-1, len(weights))
+                ax.set_ylim(0, 1)
+                ax.axhline(y=0.5, color='gray', linestyle='--', alpha=0.5)
+                plt.tight_layout()
+                plt.savefig(os.path.join(case_dir, 'naam_weights.png'), dpi=150)
+                plt.close()
+
+                weights_data = {
+                    'weights': weights.tolist(),
+                    'mean': float(weights.mean()),
+                    'std': float(weights.std()),
+                    'min_channel': int(weights.argmin()),
+                    'max_channel': int(weights.argmax()),
+                    'suppressed_count': int((weights < 0.3).sum()),
+                    'enhanced_count': int((weights > 0.7).sum()),
+                }
+                with open(os.path.join(case_dir, 'naam_weights.json'), 'w',
+                          encoding='utf-8') as f:
+                    json.dump(weights_data, f, indent=2)
+
+        # --- 6. 数值结果汇总 ---
+        summary = {
+            'pred_dx': result.get('pred_dx'),
+            'pred_dy': result.get('pred_dy'),
+            'true_dx': result.get('true_dx'),
+            'true_dy': result.get('true_dy'),
+            'error_dx': result.get('error_dx'),
+            'error_dy': result.get('error_dy'),
+            'has_naam': has_naam,
+        }
+        with open(os.path.join(case_dir, 'result_summary.json'), 'w',
+                  encoding='utf-8') as f:
+            json.dump(summary, f, indent=2, ensure_ascii=False)
+
+    def _save_feature_grid(self, feat_np, case_dir, filename, title):
+        """
+        对 batch*8 个patch各选激活最强的通道，2×4拼接保存。
+
+        feat_np: [batch*8, C, H, W] numpy
+        """
+        try:
+            import matplotlib.pyplot as plt
+        except ImportError:
+            return
+
+        corner_names = ['外左上', '外右上', '外右下', '外左下',
+                        '内左上', '内右上', '内右下', '内左下']
+        num_patches = min(8, feat_np.shape[0])
+        fig, axes = plt.subplots(2, 4, figsize=(12, 6))
+        fig.suptitle(title, fontsize=12)
+        for i in range(8):
+            ax = axes[i // 4][i % 4]
+            if i < num_patches:
+                patch_feat = feat_np[i]  # [C, H, W]
+                best_ch = int(patch_feat.mean(axis=(1, 2)).argmax())
+                feat_img = patch_feat[best_ch]
+                f_min, f_max = feat_img.min(), feat_img.max()
+                feat_norm = (feat_img - f_min) / (f_max - f_min + 1e-8)
+                ax.imshow(feat_norm, cmap='viridis', interpolation='nearest')
+                ax.set_title(f'{corner_names[i]}\nch{best_ch}', fontsize=9)
+            ax.axis('off')
+        plt.tight_layout()
+        plt.savefig(os.path.join(case_dir, filename), dpi=150)
+        plt.close()
 
     def test_batch(self, data_dir, progress_callback=None):
         """
@@ -345,6 +589,20 @@ class ModelTester:
             result = self.test_single(image, outer_corners, inner_corners,
                                       true_dx, true_dy)
             result["filename"] = sample["filename"]
+
+            # 可视化输出（磁盘保存，保存后释放大型张量）
+            if self.enable_viz_output and self.viz_output_dir \
+                    and 'viz_data' in result:
+                fname_no_ext = os.path.splitext(sample["filename"])[0]
+                case_dir = os.path.join(
+                    self.viz_output_dir, f"{i+1:04d}_{fname_no_ext}"
+                )
+                try:
+                    self.save_viz_output(result, case_dir)
+                except Exception:
+                    pass
+                result.pop('viz_data', None)  # 释放大型张量，保留轻量数据
+
             results.append(result)
 
             if "abs_error_dx" in result:
@@ -491,6 +749,20 @@ class ModelTester:
             result = self.test_single(image, outer_corners, inner_corners,
                                        true_dx, true_dy)
             result["filename"] = filename
+
+            # 可视化输出（磁盘保存，保存后释放大型张量）
+            if self.enable_viz_output and self.viz_output_dir \
+                    and 'viz_data' in result:
+                fname_no_ext = os.path.splitext(filename)[0]
+                case_dir = os.path.join(
+                    self.viz_output_dir, f"{i+1:04d}_{fname_no_ext}"
+                )
+                try:
+                    self.save_viz_output(result, case_dir)
+                except Exception:
+                    pass
+                result.pop('viz_data', None)  # 释放大型张量，保留轻量数据
+
             results.append(result)
 
             if "abs_error_dx" in result:
@@ -528,6 +800,49 @@ class ModelTester:
                 pass
 
         return results, summary
+
+    @staticmethod
+    def check_param_ranges(config) -> list:
+        """
+        检查 config 中的参数是否超出训练集范围。
+        返回超出范围的警告字符串列表，空列表表示全部在范围内。
+        """
+        try:
+            from OverlayDataset import TRAINING_MAX_RANGES
+        except ImportError:
+            return []
+
+        warnings_out = []
+        max_checks = [
+            ('read_noise_std',     TRAINING_MAX_RANGES.get('read_noise_std')),
+            ('blur_sigma_x',       TRAINING_MAX_RANGES.get('blur_sigma_x')),
+            ('blur_sigma_y',       TRAINING_MAX_RANGES.get('blur_sigma_y')),
+            ('inner_defocus_sigma',TRAINING_MAX_RANGES.get('inner_defocus_sigma')),
+            ('outer_defocus_sigma',TRAINING_MAX_RANGES.get('outer_defocus_sigma')),
+            ('rotation_deg',       TRAINING_MAX_RANGES.get('rotation_deg')),
+            ('base_psf_sigma',     TRAINING_MAX_RANGES.get('base_psf_sigma')),
+            ('vignette_strength',  TRAINING_MAX_RANGES.get('vignette_strength')),
+        ]
+        for key, max_val in max_checks:
+            if max_val is None:
+                continue
+            val = config.get(key)
+            if val is not None and abs(float(val)) > max_val:
+                warnings_out.append(
+                    f"{key}={float(val):.2f} (训练范围≤{max_val})"
+                )
+
+        gain = config.get('photon_gain')
+        if gain is not None:
+            gain = float(gain)
+            g_min = TRAINING_MAX_RANGES.get('photon_gain_min', 0.3)
+            g_max = TRAINING_MAX_RANGES.get('photon_gain_max', 2.5)
+            if gain < g_min:
+                warnings_out.append(f"photon_gain={gain:.2f} (训练范围≥{g_min})")
+            elif gain > g_max:
+                warnings_out.append(f"photon_gain={gain:.2f} (训练范围≤{g_max})")
+
+        return warnings_out
 
     @staticmethod
     def _csv_row_to_config(row):

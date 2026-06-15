@@ -430,14 +430,14 @@ class MainWindow(QMainWindow):
             QHeaderView.ResizeMode.ResizeToContents
         )
         self.result_table.horizontalHeader().setStretchLastSection(True)
-        # 启用垂直滚动条（数据量大时可上下翻滚）
+        # 垂直滚动条：常驻显示，逐像素滚动，方便鼠标拖动
         self.result_table.setVerticalScrollMode(
             QTableWidget.ScrollMode.ScrollPerPixel
         )
         self.result_table.setVerticalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAsNeeded
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOn
         )
-        # 启用水平滚动条（列多时可左右拖动）
+        # 水平滚动条：按需显示，逐像素滚动
         self.result_table.setHorizontalScrollMode(
             QTableWidget.ScrollMode.ScrollPerPixel
         )
@@ -448,6 +448,23 @@ class MainWindow(QMainWindow):
         # 注意：不在这里设置background或color，否则会覆盖表头的深色样式
         self.result_table.setStyleSheet(
             "QTableWidget { font-size: 11px; }"
+            "QScrollBar:vertical {"
+            "    width: 14px;"
+            "    background: #F0F0F0;"
+            "    border-radius: 7px;"
+            "    margin: 2px 2px 2px 2px;"
+            "}"
+            "QScrollBar::handle:vertical {"
+            "    background: #A0A0A0;"
+            "    border-radius: 6px;"
+            "    min-height: 28px;"
+            "}"
+            "QScrollBar::handle:vertical:hover {"
+            "    background: #6A6A6A;"
+            "}"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {"
+            "    height: 0px;"
+            "}"
         )
         # 确保表头使用我们定义的样式（避免被原生主题覆盖）
         self.result_table.horizontalHeader().setStyleSheet(
@@ -475,6 +492,9 @@ class MainWindow(QMainWindow):
         result_layout.addWidget(self.stats_label)
 
         right_layout.addWidget(result_group, 2)
+
+        # 表格行选择联动预览（在result_table创建后连接信号）
+        self.result_table.currentCellChanged.connect(self._on_result_row_changed)
 
         # 使用Splitter让左右可调整
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -765,7 +785,7 @@ class MainWindow(QMainWindow):
         # ---- 算法选择 ----
         algo_group = QGroupBox("算法选择")
         algo_layout = QVBoxLayout(algo_group)
-        self.use_xie_method = QCheckBox("使用谢子苗方法（模板匹配 + Sigmoid拟合）")
+        self.use_xie_method = QCheckBox("模板匹配 + Sigmoid拟合")
         self.use_xie_method.setStyleSheet(
             "QCheckBox { font-size: 12px; font-weight: bold; color: #B8860B; }"
         )
@@ -801,6 +821,23 @@ class MainWindow(QMainWindow):
         self.use_equalize_hist.setEnabled(False)  # 仅在谢子苗方法勾选时启用
         algo_layout.addWidget(self.use_equalize_hist)
 
+        # ---- LRSF 解码子选项（HRNet 模型专用） ----
+        self.use_lrsf_check = QCheckBox("启用 LRSF 亚像素解码（仅 HRNet 模型）")
+        self.use_lrsf_check.setStyleSheet(
+            "QCheckBox { font-size: 11px; color: #1A5276; padding-left: 20px; }"
+        )
+        self.use_lrsf_check.setToolTip(
+            "勾选后，HRNet 推理时使用局部对数高斯曲面拟合（LRSF）解码，\n"
+            "替代默认的 Softmax 全局期望投票，可提升亚像素定位精度。\n\n"
+            "前提：模型训练时需开启热力图监督（w_heatmap > 0），\n"
+            "否则热力图不满足高斯假设，LRSF 结果可能比 Softmax 更差。\n\n"
+            "使用模板匹配+Sigmoid拟合方法时此选项无效。"
+        )
+        self.use_lrsf_check.setChecked(False)
+        self.use_lrsf_check.setEnabled(True)
+        self.use_lrsf_check.toggled.connect(self._on_lrsf_toggled)
+        algo_layout.addWidget(self.use_lrsf_check)
+
         layout.addWidget(algo_group)
 
         # 当勾选谢子苗方法时，即使没有HRNet模型也能使用测试按钮
@@ -808,8 +845,11 @@ class MainWindow(QMainWindow):
 
         # ---- 测试设置 ----
         setting_group = QGroupBox("测试设置")
-        setting_layout = QHBoxLayout(setting_group)
-        setting_layout.addWidget(QLabel("误差阈值:"))
+        setting_layout = QVBoxLayout(setting_group)
+
+        # 误差阈值行
+        threshold_row = QHBoxLayout()
+        threshold_row.addWidget(QLabel("误差阈值:"))
         self.error_threshold_spin = QDoubleSpinBox()
         self.error_threshold_spin.setDecimals(4)
         self.error_threshold_spin.setMinimum(0.0001)
@@ -821,9 +861,30 @@ class MainWindow(QMainWindow):
             "误差绝对值超过此阈值的测试用例将被标记为超出范围。\n"
             "用于计算通过率和高亮显示。默认 0.1 像素。"
         )
-        setting_layout.addWidget(self.error_threshold_spin)
-        setting_layout.addWidget(QLabel("像素"))
-        setting_layout.addStretch()
+        threshold_row.addWidget(self.error_threshold_spin)
+        threshold_row.addWidget(QLabel("像素"))
+        threshold_row.addStretch()
+        setting_layout.addLayout(threshold_row)
+
+        # 可视化输出行
+        viz_row = QHBoxLayout()
+        self.enable_viz_check = QCheckBox("输出可视化结果")
+        self.enable_viz_check.setToolTip(
+            "勾选后，每次测试会在指定目录下生成可视化文件：\n"
+            "热力图、NAAM特征图对比、通道权重、角点叠加图等\n"
+            "（仅对HRNet模型有效，谢子苗方法忽略此选项）"
+        )
+        viz_row.addWidget(self.enable_viz_check)
+        self.viz_path_edit = QLineEdit()
+        self.viz_path_edit.setPlaceholderText("选择输出目录...")
+        self.viz_path_edit.setMinimumWidth(200)
+        viz_row.addWidget(self.viz_path_edit, 1)
+        btn_viz_browse = QPushButton("浏览")
+        btn_viz_browse.setFixedWidth(60)
+        btn_viz_browse.clicked.connect(self._on_browse_viz_path)
+        viz_row.addWidget(btn_viz_browse)
+        setting_layout.addLayout(viz_row)
+
         layout.addWidget(setting_group)
 
         # 测试操作
@@ -1323,6 +1384,11 @@ class MainWindow(QMainWindow):
         if not checked:
             self.use_equalize_hist.setChecked(False)
 
+        # LRSF 子选项仅在 HRNet 模式（未勾选谢子苗方法）时可用
+        self.use_lrsf_check.setEnabled(not checked)
+        if checked:
+            self.use_lrsf_check.setChecked(False)
+
         if checked:
             # 谢子苗方法不需要HRNet模型，按钮直接可用
             self.btn_test_single.setEnabled(True)
@@ -1334,6 +1400,10 @@ class MainWindow(QMainWindow):
             self.btn_test_single.setEnabled(has_model)
             self.btn_test_batch.setEnabled(has_model)
             self.btn_test_csv.setEnabled(has_model)
+
+    def _on_lrsf_toggled(self, checked):
+        """LRSF 开关变化时同步更新 tester 的解码模式"""
+        self.tester.use_lrsf = checked
 
     def _on_test_single(self):
         """测试当前预览的图像"""
@@ -1361,9 +1431,30 @@ class MainWindow(QMainWindow):
                 if self.tester.model is None:
                     QMessageBox.warning(self, "提示", "请先加载模型")
                     return
+                # 设置可视化输出属性
+                viz_path = self.viz_path_edit.text().strip()
+                if self.enable_viz_check.isChecked() and viz_path:
+                    timestamp = time.strftime("%Y%m%d_%H%M%S")
+                    _viz_session_dir = os.path.join(viz_path, timestamp)
+                    self.tester.enable_viz_output = True
+                    self.tester.viz_output_dir = _viz_session_dir
+                else:
+                    _viz_session_dir = None
+                    self.tester.enable_viz_output = False
+                    self.tester.viz_output_dir = None
+
                 result = self.tester.test_single(
                     image, outer_c, inner_c, true_dx, true_dy
                 )
+
+                # 单张测试可视化文件保存
+                if _viz_session_dir and 'viz_data' in result:
+                    _case_dir = os.path.join(_viz_session_dir, "0001_current_preview")
+                    try:
+                        self.tester.save_viz_output(result, _case_dir)
+                    except Exception:
+                        pass
+                    result.pop('viz_data', None)
 
             if "error" in result and isinstance(result["error"], str):
                 # 模型返回的错误（非异常），也记录到日志
@@ -1400,6 +1491,13 @@ class MainWindow(QMainWindow):
             self.last_test_results = [result]
             self.last_test_summary = {"total": 1}
             self.btn_export_log.setEnabled(True)
+
+            # 预览区更新为拼接图（步骤4）
+            if 'image' in result:
+                preview_img = self._build_test_preview_image(result)
+                if preview_img is not None:
+                    self._display_preview_array(preview_img)
+                self.preview_info.setText(self._build_test_info_text(result))
         except Exception as e:
             from engine.error_logger import log_exception, get_session_log_path
             log_exception(e, context="_on_test_single 单张推理测试")
@@ -1421,6 +1519,17 @@ class MainWindow(QMainWindow):
         self.test_progress.setValue(0)
         self.btn_test_batch.setEnabled(False)
         self.test_status.setText("正在批量测试...")
+
+        # 设置可视化输出属性（仅HRNet模式）
+        viz_path = self.viz_path_edit.text().strip()
+        if self.enable_viz_check.isChecked() and viz_path \
+                and not self.use_xie_method.isChecked():
+            timestamp = time.strftime("%Y%m%d_%H%M%S")
+            self.tester.enable_viz_output = True
+            self.tester.viz_output_dir = os.path.join(viz_path, timestamp)
+        else:
+            self.tester.enable_viz_output = False
+            self.tester.viz_output_dir = None
 
         if self.use_xie_method.isChecked():
             # ---- 谢子苗方法 ----
@@ -1526,6 +1635,10 @@ class MainWindow(QMainWindow):
         self.last_test_summary = summary
         self.btn_export_log.setEnabled(True)
 
+        # 自动选中第一行，触发预览联动（步骤5）
+        if results:
+            self.result_table.setCurrentCell(0, 0)
+
     def _on_test_error(self, msg):
         if self.test_thread is not None:
             self.test_thread.deleteLater()
@@ -1627,6 +1740,43 @@ class MainWindow(QMainWindow):
             timestamp = time.strftime("%Y%m%d_%H%M%S")
             save_images_dir = os.path.join(base_dir, timestamp)
 
+        # ---- 参数范围检查（仅HRNet模式）----
+        range_warn_text = ""
+        if not self.use_xie_method.isChecked():
+            try:
+                import csv as _csv
+                from engine.model_tester import ModelTester as _MT
+                with open(csv_path, 'r', encoding='utf-8') as _f:
+                    _rows = list(_csv.DictReader(_f))
+                # 汇总各参数的超范围最大值和涉及行数
+                _exceed = {}  # key -> (max_seen, count)
+                for _row in _rows:
+                    try:
+                        _cfg = _MT._csv_row_to_config(_row)
+                        for _w in _MT.check_param_ranges(_cfg):
+                            _param = _w.split('=')[0]
+                            _val = float(_w.split('=')[1].split(' ')[0])
+                            if _param not in _exceed:
+                                _exceed[_param] = (_val, 1)
+                            else:
+                                _exceed[_param] = (
+                                    max(_exceed[_param][0], _val),
+                                    _exceed[_param][1] + 1
+                                )
+                    except Exception:
+                        pass
+                if _exceed:
+                    _lines = []
+                    for _param, (_max_v, _cnt) in _exceed.items():
+                        _lines.append(f"  - {_param}: 最大={_max_v:.2f}, 涉及{_cnt}条")
+                    range_warn_text = (
+                        "\n\n⚠ 以下参数在部分用例中超出训练集范围：\n"
+                        + "\n".join(_lines)
+                        + "\n超出范围的用例可能产生不可靠的预测结果。"
+                    )
+            except Exception:
+                pass
+
         # ---- 确认开始 ----
         save_note = ""
         if save_images:
@@ -1636,11 +1786,23 @@ class MainWindow(QMainWindow):
             f"参数表校验通过，共{row_count}条数据。\n\n"
             f"将在内存中逐条生成图像并推理。\n"
             f"{save_note}"
+            f"{range_warn_text}\n"
             f"是否开始测试？",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
         if reply != QMessageBox.StandardButton.Yes:
             return
+
+        # ---- 设置可视化输出属性（仅HRNet模式）----
+        viz_path = self.viz_path_edit.text().strip()
+        if self.enable_viz_check.isChecked() and viz_path \
+                and not self.use_xie_method.isChecked():
+            timestamp = time.strftime("%Y%m%d_%H%M%S")
+            self.tester.enable_viz_output = True
+            self.tester.viz_output_dir = os.path.join(viz_path, timestamp)
+        else:
+            self.tester.enable_viz_output = False
+            self.tester.viz_output_dir = None
 
         # ---- 启动后台线程 ----
         self.test_progress.setVisible(True)
@@ -1761,6 +1923,10 @@ class MainWindow(QMainWindow):
         self.last_test_summary = summary
         self.btn_export_log.setEnabled(True)
 
+        # 自动选中第一行，触发预览联动（步骤5）
+        if results:
+            self.result_table.setCurrentCell(0, 0)
+
     def _on_csv_test_error(self, msg):
         if self.csv_test_thread is not None:
             self.csv_test_thread.deleteLater()
@@ -1779,3 +1945,186 @@ class MainWindow(QMainWindow):
             self, "错误",
             f"参数表测试失败:\n{msg}\n\n错误已记录到日志:\n{log_path}"
         )
+
+    # ====================================================================
+    #  步骤3: 可视化输出路径选择
+    # ====================================================================
+
+    def _on_browse_viz_path(self):
+        path = QFileDialog.getExistingDirectory(self, "选择可视化输出目录")
+        if path:
+            self.viz_path_edit.setText(path)
+
+    # ====================================================================
+    #  步骤4: 预览区拼接图辅助方法
+    # ====================================================================
+
+    def _make_patch_grid(self, patches_np):
+        """
+        将 [8, 3, 32, 32] numpy patch 排列为 2行×4列 的 RGB 图像。
+        每个 patch 反归一化后缩放到 64×64。
+        """
+        cell = 64
+        rows, cols = 2, 4
+        grid = np.zeros((rows * cell, cols * cell, 3), dtype=np.uint8)
+        for i in range(min(8, patches_np.shape[0])):
+            gray = patches_np[i, 0]  # 单通道 [32, 32]
+            gray_u8 = np.clip((gray * 0.5 + 0.5) * 255, 0, 255).astype(np.uint8)
+            gray_big = cv2.resize(gray_u8, (cell, cell), interpolation=cv2.INTER_NEAREST)
+            rgb = cv2.cvtColor(gray_big, cv2.COLOR_GRAY2RGB)
+            r, c = divmod(i, cols)
+            grid[r*cell:(r+1)*cell, c*cell:(c+1)*cell] = rgb
+        return grid
+
+    def _make_heatmap_grid(self, heatmaps_np):
+        """
+        将 [8, 32, 32] numpy 热力图排列为 2行×4列 的伪彩色 RGB 图像。
+        每个热力图归一化后用 COLORMAP_JET 上色，缩放到 64×64。
+        """
+        cell = 64
+        rows, cols = 2, 4
+        grid = np.zeros((rows * cell, cols * cell, 3), dtype=np.uint8)
+        for i in range(min(8, heatmaps_np.shape[0])):
+            hm = heatmaps_np[i].astype(np.float32)
+            hm_min, hm_max = hm.min(), hm.max()
+            hm_norm = ((hm - hm_min) / (hm_max - hm_min + 1e-8) * 255).astype(np.uint8)
+            hm_color = cv2.applyColorMap(hm_norm, cv2.COLORMAP_JET)  # BGR
+            hm_big = cv2.resize(hm_color, (cell, cell), interpolation=cv2.INTER_NEAREST)
+            hm_rgb = cv2.cvtColor(hm_big, cv2.COLOR_BGR2RGB)
+            r, c = divmod(i, cols)
+            grid[r*cell:(r+1)*cell, c*cell:(c+1)*cell] = hm_rgb
+        return grid
+
+    def _resize_to_height(self, img, target_h):
+        """等比缩放图像到指定高度，返回 RGB numpy。"""
+        h, w = img.shape[:2]
+        if h == target_h:
+            return img
+        new_w = max(1, int(w * target_h / h))
+        return cv2.resize(img, (new_w, target_h), interpolation=cv2.INTER_LINEAR)
+
+    def _display_preview_array(self, rgb_array):
+        """将 numpy RGB 数组显示到 preview_label（保持整数倍锐利放大）。"""
+        h, w = rgb_array.shape[:2]
+        pw = self.preview_label.width()
+        ph = self.preview_label.height()
+        # 先用整数倍放大（如有余量），再做一次 fit 缩放
+        scale = max(1, min(pw // w, ph // h))
+        disp = cv2.resize(rgb_array, (w * scale, h * scale),
+                          interpolation=cv2.INTER_NEAREST)
+        disp = np.ascontiguousarray(disp)
+        dh, dw, dc = disp.shape
+        qimg = QImage(disp.data, dw, dh, dw * dc, QImage.Format.Format_RGB888).copy()
+        pixmap = QPixmap.fromImage(qimg)
+        pixmap.setDevicePixelRatio(1.0)
+        self.preview_label.setScaledContents(False)
+        self.preview_label.setPixmap(pixmap)
+
+    def _build_test_preview_image(self, result):
+        """
+        生成三栏横向拼接预览图（原图+角点 | patch网格 | 热力图网格）。
+        任一栏数据缺失时优雅降级，仅显示有数据的栏。
+        返回 numpy RGB 图像，失败返回 None。
+        """
+        try:
+            image = result.get('image')
+            if image is None:
+                return None
+
+            # 左栏：原图 + 真实角点(绿叉) + 预测角点(红圆)
+            display = cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
+            for x, y in list(result.get('outer_corners', [])) + \
+                         list(result.get('inner_corners', [])):
+                cv2.drawMarker(display, (int(round(x)), int(round(y))),
+                               (0, 200, 0), cv2.MARKER_CROSS, 8, 1)
+            for x, y in result.get('pred_corners', []):
+                cv2.circle(display, (int(round(x)), int(round(y))),
+                           3, (255, 50, 50), 1)
+
+            target_h = display.shape[0]
+            columns = [display]
+
+            # 中栏：patch 网格
+            patches_np = result.get('patches_input')
+            if patches_np is not None:
+                pg = self._make_patch_grid(patches_np)
+                columns.append(self._resize_to_height(pg, target_h))
+
+            # 右栏：热力图网格
+            hm_np = result.get('heatmaps_np')
+            if hm_np is not None:
+                hg = self._make_heatmap_grid(hm_np)
+                columns.append(self._resize_to_height(hg, target_h))
+
+            if len(columns) == 1:
+                return columns[0]
+
+            sep = np.full((target_h, 2, 3), 180, dtype=np.uint8)
+            parts = []
+            for i, col in enumerate(columns):
+                if i > 0:
+                    parts.append(sep)
+                parts.append(col)
+            return np.hstack(parts)
+        except Exception:
+            return None
+
+    # ====================================================================
+    #  步骤5: 表格行点击联动预览
+    # ====================================================================
+
+    def _on_result_row_changed(self, row, col, prev_row, prev_col):
+        """用户点击测试结果表格某行时，预览区切换到对应用例的拼接图。"""
+        if not self.last_test_results or row < 0:
+            return
+        if row >= len(self.last_test_results):
+            return
+        result = self.last_test_results[row]
+        if 'image' not in result:
+            return
+        preview_img = self._build_test_preview_image(result)
+        if preview_img is not None:
+            self._display_preview_array(preview_img)
+        self.preview_info.setText(self._build_test_info_text(result))
+
+    def _build_test_info_text(self, result):
+        """构建测试用例的详细信息文本，显示在预览区下方。"""
+        lines = []
+        lines.append(f"文件: {result.get('filename', '当前预览')}")
+        lines.append(
+            f"真实偏移: ({result.get('true_dx', 0):+.4f}, "
+            f"{result.get('true_dy', 0):+.4f})"
+        )
+        lines.append(
+            f"预测偏移: ({result.get('pred_dx', 0):+.4f}, "
+            f"{result.get('pred_dy', 0):+.4f})"
+        )
+        err_dx = result.get('error_dx', 0)
+        err_dy = result.get('error_dy', 0)
+        threshold = self.error_threshold_spin.value()
+        pass_str = "✓ 通过" if (abs(err_dx) <= threshold and abs(err_dy) <= threshold) \
+            else "✗ 超出阈值"
+        lines.append(f"误差:     ({err_dx:+.4f}, {err_dy:+.4f})  {pass_str}")
+
+        # HRNet 模型元信息
+        if not self.use_xie_method.isChecked() and self.tester.model is not None:
+            info = self.tester.model_info
+            lines.append("─" * 38)
+            lines.append(f"模型: {os.path.basename(info.get('path', ''))}")
+            lines.append(f"参数量: {info.get('params', 0):,}")
+            lines.append(f"设备: {info.get('device', '')}")
+            has_naam = getattr(self.tester.model, 'has_naam', False)
+            lines.append(f"NAAM: {'启用' if has_naam else '未包含'}")
+            if has_naam:
+                try:
+                    import torch
+                    import torch.nn.functional as F
+                    temp = F.softplus(self.tester.model.softmax_temperature).item() + 3.0
+                    lines.append(f"Softmax温度: {temp:.2f}")
+                except Exception:
+                    pass
+            lines.append(f"LRSF解码: {'启用' if self.tester.use_lrsf else '关闭'}")
+            if info.get('compat_note'):
+                lines.append(f"备注: {info['compat_note']}")
+
+        return "\n".join(lines)

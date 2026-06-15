@@ -285,7 +285,7 @@ def train(args):
         f"    阶段1: warmup 3轮→0.01  → cosine → 0.0001\n"
         f"    阶段2: warmup 2轮→0.005 → cosine → 0.0001\n"
         f"    阶段3: warmup 2轮→0.002 → cosine → 0.00001\n"
-        f"  Loss权重:     overlay=1.0, heatmap=3.0, shape=0.1, symmetry=0.1\n"
+        f"  Loss权重:     overlay=1.0, heatmap=1.0, shape=0.1, symmetry=0.1\n"
         f"  DataLoader:   num_workers=8, persistent_workers=True\n"
         f"{'─'*80}\n"
         f"  [模型参数]\n"
@@ -510,7 +510,7 @@ def train(args):
         current_lr = optimizer.param_groups[0]['lr']
 
         # 获取当前温度值（V4）
-        current_temperature = (F.softplus(model.softmax_temperature) + 1.0).item()
+        current_temperature = (F.softplus(model.softmax_temperature) + 3.0).item()
         # current_temperature = model.softmax_temperature
 
         # 打印epoch总结（控制台 + 简要日志）

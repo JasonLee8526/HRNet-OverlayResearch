@@ -68,12 +68,13 @@ class NoiseAwareAttentionModule(nn.Module):
             nn.Sigmoid(),
         )
 
-    def forward(self, x):
+    def forward(self, x, return_weights=False):
         """
         参数：
-            x: 特征图 [B, C, H, W]
+            x:              特征图 [B, C, H, W]
+            return_weights: 若为 True，额外返回 [B, C] 的 Sigmoid 权重向量
         返回：
-            注意力调制后的特征图 [B, C, H, W]
+            output（return_weights=False）或 (output, weights)（return_weights=True）
         """
         b, c, _, _ = x.size()
 
@@ -84,9 +85,12 @@ class NoiseAwareAttentionModule(nn.Module):
         w = self.excitation(w)  # [B, C]
 
         # Scale: 通道权重乘回特征图
-        w = w.view(b, c, 1, 1)  # [B, C, 1, 1]
+        w_expanded = w.view(b, c, 1, 1)  # [B, C, 1, 1]
+        out = x * w_expanded  # [B, C, H, W]
 
-        return x * w  # [B, C, H, W]
+        if return_weights:
+            return out, w  # w: [B, C] Sigmoid权重向量
+        return out
 
 
 # ==============================================================================
@@ -153,6 +157,11 @@ class OverlayHRNet(nn.Module):
         # True: 返回7个值 (pred_dx, pred_dy, coords_x, coords_y, heatmaps, coords_x_lrsf, coords_y_lrsf)
         # False: 返回5个值 (向后兼容)
         self.return_lrsf = return_lrsf
+
+        # 推理时是否包含NAAM（由load_model动态设置，不影响参数）
+        self.has_naam = True
+        # 推理时是否返回可视化中间结果（默认关闭，不影响训练和默认推理）
+        self.return_viz = False
 
         # 关键点数量：8个（外框4角 + 内框4角）
         self.num_keypoints = 8
@@ -309,10 +318,17 @@ class OverlayHRNet(nn.Module):
 
         # Step 1: Backbone特征提取
         flat_patches = patches.reshape(-1, 3, 32, 32)
-        features = self.backbone(flat_patches)  # [batch*8, 120, 32, 32]
+        features_raw = self.backbone(flat_patches)  # [batch*8, 120, 32, 32]
 
-        # Step 2: [V5新增] 噪声感知注意力调制
-        features = self.naam(features)  # [batch*8, 120, 32, 32]
+        # Step 2: [V5新增] 噪声感知注意力调制（根据has_naam动态开关）
+        naam_weights = None
+        if self.has_naam:
+            if self.return_viz:
+                features, naam_weights = self.naam(features_raw, return_weights=True)
+            else:
+                features = self.naam(features_raw)
+        else:
+            features = features_raw
 
         # Step 3: 生成热力图
         heatmaps = self.gen_heatmap(features)  # [batch*8, 1, 32, 32]
@@ -340,9 +356,26 @@ class OverlayHRNet(nn.Module):
                 coords_x_lrsf, coords_y_lrsf = self._compute_coordinates_lrsf(
                     heatmaps, indexX, indexY
                 )
-            return pred_dx, pred_dy, coords_x, coords_y, heatmaps, coords_x_lrsf, coords_y_lrsf
+
+        if self.return_viz:
+            viz_data = {
+                'features_before_naam': features_raw.detach(),
+                'features_after_naam': features.detach() if self.has_naam else None,
+                'naam_weights': naam_weights.detach() if naam_weights is not None else None,
+                'heatmaps': heatmaps.detach(),
+                'has_naam': self.has_naam,
+            }
+            if self.return_lrsf:
+                return pred_dx, pred_dy, coords_x, coords_y, heatmaps, \
+                       coords_x_lrsf, coords_y_lrsf, viz_data
+            else:
+                return pred_dx, pred_dy, coords_x, coords_y, heatmaps, viz_data
         else:
-            return pred_dx, pred_dy, coords_x, coords_y, heatmaps
+            if self.return_lrsf:
+                return pred_dx, pred_dy, coords_x, coords_y, heatmaps, \
+                       coords_x_lrsf, coords_y_lrsf
+            else:
+                return pred_dx, pred_dy, coords_x, coords_y, heatmaps
 
     def inference(self, patches, indexX, indexY):
         """
